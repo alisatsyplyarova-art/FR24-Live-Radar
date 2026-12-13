@@ -28,6 +28,14 @@ class AircraftRepository:
         path = self.directory / f"{icao24.strip().upper()}.json"
         return aircraft_from_dict(read_json(path)) if path.exists() else None
 
+    def list_all(self) -> list[Aircraft]:
+        if not self.directory.exists():
+            return []
+        return [
+            aircraft_from_dict(read_json(path))
+            for path in sorted(self.directory.glob("*.json"))
+        ]
+
 
 class FlightRepository:
     def __init__(self, root: str | Path):
@@ -44,6 +52,14 @@ class FlightRepository:
     def get_optional(self, fr24_id: str) -> Flight | None:
         path = self.directory / f"{str(fr24_id).strip()}.json"
         return flight_from_dict(read_json(path)) if path.exists() else None
+
+    def list_all(self) -> list[Flight]:
+        if not self.directory.exists():
+            return []
+        return [
+            flight_from_dict(read_json(path))
+            for path in sorted(self.directory.glob("*.json"))
+        ]
 
 
 class TrackRepository:

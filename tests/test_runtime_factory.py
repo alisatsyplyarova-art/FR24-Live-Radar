@@ -84,6 +84,9 @@ class RuntimeFactoryTests(unittest.TestCase):
             self.assertEqual(len(transports), 1)
             self.assertIsNotNone(runtime.application_core.livefeed_service)
             self.assertIsNotNone(runtime.application_core.enrichment_service)
+            self.assertIsNotNone(runtime.application_core.maintenance_service)
+            self.assertFalse(runtime.application_core.maintenance_service.auto_cleanup_enabled)
+            self.assertIs(runtime.retention_manager, runtime.application_core.maintenance_service.manager)
             self.assertEqual(runtime.aircraft_repository.directory, runtime.root / "archive" / "aircraft")
             self.assertEqual(runtime.flight_repository.directory, runtime.root / "archive" / "flights")
             self.assertEqual(runtime.track_repository.directory, runtime.root / "archive" / "tracks")
@@ -100,6 +103,17 @@ class RuntimeFactoryTests(unittest.TestCase):
             path = self.make_settings(root, with_area=False)
             with self.assertRaises(RuntimeConfigurationError):
                 create_runtime(path, transport_factory=FakeTransport)
+
+    def test_scheduled_retention_can_be_explicitly_enabled(self):
+        from fr24_collector.config.settings import load_settings
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_settings(Path(directory))
+            settings = load_settings(path)
+            settings["archive"]["auto_cleanup_enabled"] = True
+            save_settings(path, settings)
+            runtime = create_runtime(path, transport_factory=FakeTransport)
+            self.assertTrue(runtime.application_core.maintenance_service.auto_cleanup_enabled)
+            self.assertTrue(runtime.application_core.stop(timeout=2))
 
     def test_enrichment_can_be_disabled(self):
         with tempfile.TemporaryDirectory() as directory:

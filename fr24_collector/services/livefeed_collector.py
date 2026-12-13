@@ -12,7 +12,7 @@ from ..archive.writer import ArchiveWriter
 from ..archive.repositories import AircraftRepository, FlightRepository
 from ..core.events import DomainEvent, EventBus
 from ..core.upsert import merge_aircraft, merge_flight
-from ..decoder.domain_adapter import adapt_livefeed_feed
+from ..decoder.domain_adapter import FlightObservation, adapt_livefeed_feed
 from ..network.areas import LiveFeedScheduler
 from ..network.har_template import LIVEFEED_URL, build_area_request_body
 from ..network.livefeed_executor import LiveFeedExecutor
@@ -101,24 +101,69 @@ class LiveFeedCollectorService:
             for feed in decoded.selected_feeds
             if feed.field_1 is not None and int(feed.field_1) > 0
         }
-        selected_by_id = {}
-        for feed in decoded.selected_feeds:
-            if feed.field_1 is not None and int(feed.field_1) > 0:
-                selected_by_id[str(int(feed.field_1))] = feed
-        feeds_by_id = {}
+        observations_by_id: dict[str, FlightObservation] = {}
         for feed in decoded.feeds:
             if feed.field_1 is None or int(feed.field_1) <= 0:
                 continue
             identifier = str(int(feed.field_1))
-            if identifier not in feeds_by_id or identifier in selected_ids:
-                feeds_by_id[identifier] = feed
-        feeds_by_id.update(selected_by_id)
+            incoming = adapt_livefeed_feed(feed, selected=identifier in selected_ids)
+            existing = observations_by_id.get(identifier)
+            if existing is None:
+                observations_by_id[identifier] = incoming
+                continue
+
+            merged_flight = merge_flight(existing.flight, incoming.flight)
+            merged_aircraft = None
+            diagnostics = list(existing.diagnostics) + list(incoming.diagnostics)
+            if existing.aircraft and incoming.aircraft:
+                if existing.aircraft.icao24 == incoming.aircraft.icao24:
+                    merged_aircraft = merge_aircraft(existing.aircraft, incoming.aircraft)
+                else:
+                    diagnostics.append(
+                        "Selected/ordinary feeds contain conflicting ICAO24 identities; no aircraft merge performed"
+                    )
+                    if merged_flight.aircraft_icao24 == existing.aircraft.icao24:
+                        merged_aircraft = existing.aircraft
+                    elif merged_flight.aircraft_icao24 == incoming.aircraft.icao24:
+                        merged_aircraft = incoming.aircraft
+            elif existing.aircraft and merged_flight.aircraft_icao24 == existing.aircraft.icao24:
+                merged_aircraft = existing.aircraft
+            elif incoming.aircraft and merged_flight.aircraft_icao24 == incoming.aircraft.icao24:
+                merged_aircraft = incoming.aircraft
+
+            track_points = list(existing.track_points)
+            known_points = {
+                (point.timestamp, point.latitude, point.longitude)
+                for point in track_points
+            }
+            for point in incoming.track_points:
+                key = (point.timestamp, point.latitude, point.longitude)
+                if key not in known_points:
+                    track_points.append(point)
+                    known_points.add(key)
+            track_points.sort(key=lambda point: point.timestamp)
+            observations_by_id[identifier] = FlightObservation(
+                flight=merged_flight,
+                aircraft=merged_aircraft,
+                track_points=tuple(track_points),
+                selected=existing.selected or incoming.selected,
+                fr24_data_source=(
+                    incoming.fr24_data_source
+                    if incoming.fr24_data_source is not None
+                    else existing.fr24_data_source
+                ),
+                identity_decision=(
+                    incoming.identity_decision
+                    if incoming.identity_decision is not None
+                    else existing.identity_decision
+                ),
+                diagnostics=tuple(dict.fromkeys(diagnostics)),
+            )
 
         archive_failures: list[str] = []
         event_failures: list[str] = []
         track_points_written = 0
-        for identifier, feed in feeds_by_id.items():
-            observation = adapt_livefeed_feed(feed, selected=identifier in selected_ids)
+        for identifier, observation in observations_by_id.items():
             try:
                 existing_flight = self.flight_repository.get_optional(identifier)
             except Exception as exc:
@@ -208,8 +253,8 @@ class LiveFeedCollectorService:
             "LiveFeedCycleCompleted",
             entity_id=area.area_id,
             payload={
-                "flight_count": len(feeds_by_id),
-                "selected_count": len(selected_ids),
+                "flight_count": len(observations_by_id),
+                "selected_count": sum(1 for item in observations_by_id.values() if item.selected),
                 "track_points_written": track_points_written,
                 "archive_failure_count": len(archive_failures),
             },
@@ -218,8 +263,8 @@ class LiveFeedCollectorService:
         event_failures.extend(f"LiveFeedCycleCompleted: {error}" for error in cycle_event_errors)
         return LiveFeedCycleResult(
             area_id=area.area_id,
-            flight_count=len(feeds_by_id),
-            selected_count=len(selected_ids),
+            flight_count=len(observations_by_id),
+            selected_count=sum(1 for item in observations_by_id.values() if item.selected),
             track_points_written=track_points_written,
             archive_failures=tuple(archive_failures),
             event_failures=tuple(event_failures),

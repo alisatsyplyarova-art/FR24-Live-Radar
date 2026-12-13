@@ -295,3 +295,16 @@
 - Tests cover secret/HAR exclusion, integrity, restore safety, extra-file preservation, path traversal and writer queue barrier.
 - GitHub Actions run `49095889503`, commit `78f77572748a1d146ee57c6f92919a2e2922925e`: **163 tests passed**.
 - Limitations: backup retention/pruning not implemented; restore is merge-based and does not delete files absent from the snapshot; consistency assumes writes go through ArchiveWriter/TrackRepository locks.
+
+
+## History UI and raw capture retention — 2026-12-13
+
+- History tab is now functional: choose Flight by FR24 ID/callsign/flight number, filter by UTC interval, view ordered TrackPoints and play the route at 1x/2x/5x/10x/30x. The online map follows the historical coordinate during playback.
+- Added CSV, JSON and GeoJSON exports; one-point GeoJSON uses Point geometry, multi-point tracks use LineString.
+- Map bridge reports move/zoom changes back to Qt. Current center/zoom are preserved when the tile provider is reloaded; pending track and center operations survive initial page load.
+- LiveFeed HTTP response bodies are saved unchanged as immutable BIN files before decode. JSON registry records relative path, SHA-256, size, capture timestamp, request index, processing status, decoder version and error state. Decoded result/cycle carries capture path and capture error.
+- Added separate raw capture retention policy (days/unlimited). Only processed captures with matching SHA-256 are eligible; pending, failed, unknown, unsafe-path, symlink and hash-mismatched files are preserved. Deletion records a deleting state before unlink and then marks deleted.
+- GUI exposes raw capture retention depth independently from track retention. Combined preview shows track rewrites and raw BIN deletion; daily cleanup remains explicit opt-in and manual cleanup requires preview/confirmation.
+- Runtime wires RawCaptureRetentionManager into ArchiveMaintenanceService; a wiring regression was caught (wrong constructor keyword) and fixed before final verification.
+- GitHub Actions run `49096668463`, commit `4f815ca20bd165410b6bb0bb88eaecb3a09a1aa4`: **169 tests passed**, workflow success.
+- Remaining: raw capture max-size cap, raw capture backup retention, Analysis dashboard, advanced Flights/Aircraft filters and detail panels, structured log viewer, Windows manual GUI/restore validation and EXE packaging.

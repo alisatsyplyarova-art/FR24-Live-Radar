@@ -1,6 +1,9 @@
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import tempfile
 import unittest
 
+from fr24_collector.archive.enrichment_queue_store import EnrichmentQueueStore
 from fr24_collector.network.enrichment import EnrichmentQueue
 
 
@@ -51,6 +54,51 @@ class EnrichmentQueueTests(unittest.TestCase):
         queue._jobs["delayed"].next_attempt_at = self.now + timedelta(minutes=1)
         job = queue.claim_next(self.now)
         self.assertEqual(job.fr24_id, "ready")
+
+    def test_pending_and_interrupted_running_jobs_survive_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = EnrichmentQueueStore(Path(directory) / "queue.json")
+            queue = EnrichmentQueue(state_store=store, max_concurrency=1)
+            queue.enqueue("running", priority=10, now=self.now)
+            queue.enqueue("pending", priority=1, now=self.now)
+            claimed = queue.claim_next(self.now)
+            self.assertEqual(claimed.fr24_id, "running")
+
+            restored = EnrichmentQueue(state_store=store, max_concurrency=1)
+            self.assertEqual(restored.stats()["pending"], 2)
+            self.assertEqual(restored.stats()["running"], 0)
+            self.assertEqual(restored.claim_next(self.now).fr24_id, "running")
+
+    def test_result_ttl_survives_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = EnrichmentQueueStore(Path(directory) / "queue.json")
+            queue = EnrichmentQueue(state_store=store, success_ttl_seconds=60)
+            queue.enqueue("cached", now=self.now)
+            queue.claim_next(self.now)
+            queue.complete("cached", result="success", now=self.now)
+
+            restored = EnrichmentQueue(state_store=store, success_ttl_seconds=60)
+            self.assertFalse(restored.enqueue("cached", now=self.now + timedelta(seconds=30)))
+            self.assertTrue(restored.enqueue("cached", now=self.now + timedelta(seconds=61)))
+
+    def test_retry_schedule_survives_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = EnrichmentQueueStore(Path(directory) / "queue.json")
+            queue = EnrichmentQueue(state_store=store)
+            queue.enqueue("retry", now=self.now)
+            queue.claim_next(self.now)
+            retry_at = self.now + timedelta(minutes=2)
+            queue.retry("retry", next_attempt_at=retry_at, error="temporary")
+            restored = EnrichmentQueue(state_store=store)
+            self.assertIsNone(restored.claim_next(self.now))
+            self.assertEqual(restored.claim_next(retry_at).fr24_id, "retry")
+
+    def test_invalid_persisted_schema_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "queue.json"
+            path.write_text('{"schema_version":99,"jobs":[],"cache_until":{}}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                EnrichmentQueue(state_store=EnrichmentQueueStore(path))
 
     def test_negative_ttl_is_rejected(self):
         with self.assertRaises(ValueError):

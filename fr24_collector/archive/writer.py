@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from concurrent.futures import Future
+from contextlib import contextmanager
 from dataclasses import dataclass
 import queue
 import threading
@@ -92,6 +93,15 @@ class ArchiveWriter:
     def flush(self, timeout: float | None = None) -> None:
         barrier = self._submit(lambda: None, enqueue_timeout=timeout)
         barrier.result(timeout=timeout)
+
+    @contextmanager
+    def snapshot_lock(self, timeout: float | None = None):
+        """Pause new submissions and drain queued writes for a consistent file snapshot."""
+        with self._lock:
+            if not self._accepting:
+                raise ArchiveWriterClosedError("ArchiveWriter is closing or closed")
+            self.flush(timeout=timeout)
+            yield
 
     def close(self, *, wait: bool = True, timeout: float | None = None) -> None:
         with self._lock:

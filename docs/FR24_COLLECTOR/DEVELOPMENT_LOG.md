@@ -139,3 +139,15 @@
 - Тесты теперь используют protobuf wire fixture переменной длины, проверяют сохранение неизвестных полей/settings, field mask, base64 HAR и frame length.
 - Два промежуточных CI запуска выявили ошибку экранирования zero-byte frame flag и старые fixture expectations; исправлены. Финальная проверка: GitHub Actions run `49091231062`, commit `f1368b96e4a931e0d9aa9c274fcc07e273a9a7b2`, success.
 - Ограничение: HAR body layout проверяется на protobuf wire-level synthetic fixture; реальный пользовательский HAR остаётся локальным секретным артефактом и в Git не добавляется. До первого реального запуска Collector нужно проверить template на локальной копии HAR без сохранения исходного HAR в репозитории.
+
+## LiveFeed → domain model integration foundation — 2026-12-13
+
+- `feed_decoder.py` теперь извлекает поля Flight.track (4), altitude (5), speed (6), on_ground (10); signed int32 значения сохраняются со знаком.
+- Исправлен `TrackPoint.source_frame`: используется frame_index, а не HTTP request index.
+- `fr24_collector/decoder/livefeed.py` отдельно декодирует LiveFeedResponse.selected_flight_list (field 3); выбранные записи не теряются из-за ограничений старой FeedResponse модели.
+- `fr24_collector/decoder/extra_flight_info.py` разбирает проверенную схему ExtraFlightInfo: flight number, registration, route, type, squawk, vertical speed, country, schedule, EMS, ICAO24, operator и availability flags; zero-valued present fields сохраняются.
+- `fr24_collector/decoder/domain_adapter.py` создаёт Flight по FR24 ID, Aircraft только при валидном 24-bit ICAO address, связывает их только по совпадающему ICAO24, создаёт TrackPoint и provenance для полей.
+- FR24 DataSource enum сохраняется отдельно от AcquisitionSource. ICAO24 provenance хранится с Confidence.VERIFIED и raw decimal address в Aircraft и Flight.
+- `Aircraft`/`Flight` JSON serialization расширена для metadata ICAO24; добавлены round-trip тесты.
+- Проверка: GitHub Actions run `49091877819` для commit `eabf82b279f3a59ddf76088fe4cc3222e9c2ef73` завершился успешно (unit-test step success).
+- Ограничение: FlightDetails enrichment пока не адаптирован к доменной модели; расписание/EMS parsed из LiveFeed ExtraFlightInfo, но не все эти дополнительные поля ещё представлены в UI/export schema.

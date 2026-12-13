@@ -96,9 +96,10 @@ def create_runtime(
             max_delay_seconds=300.0,
             max_attempts=5,
         )
-        aircraft_repository = AircraftRepository(root)
-        flight_repository = FlightRepository(root)
-        track_repository = TrackRepository(root)
+        archive_root = root / "archive"
+        aircraft_repository = AircraftRepository(archive_root)
+        flight_repository = FlightRepository(archive_root)
+        track_repository = TrackRepository(archive_root)
         writer = ArchiveWriter(
             aircraft_repository,
             flight_repository,
@@ -114,7 +115,7 @@ def create_runtime(
         enrichment_service = None
         queue = None
         if settings.get("enrichment", {}).get("enabled", True):
-            queue_store = EnrichmentQueueStore(root / "archive" / "enrichment_queue.json")
+            queue_store = EnrichmentQueueStore(archive_root / "enrichment_queue.json")
             queue = EnrichmentQueue(
                 max_pending=1000,
                 max_concurrency=int(settings.get("enrichment", {}).get("max_concurrency", 1)),

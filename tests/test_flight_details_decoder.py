@@ -132,6 +132,10 @@ class FlightDetailsDecoderTests(unittest.TestCase):
         self.assertEqual(result.flight_trail_list[0]["altitude_ft"], 35000)
         self.assertEqual(result.position_buffer[0]["delta_lat"], -100)
 
+    def test_response_flight_id_must_match_requested_id(self):
+        with self.assertRaises(FlightDetailsProtocolError):
+            decode_flight_details_response(grpc_body(details_payload()), 987654321)
+
     def test_zero_icao_returns_partial_result(self):
         result = decode_flight_details_response(grpc_body(details_payload(icao=0)), 123456789)
         self.assertEqual(result.data_status, FlightDetailsDataStatus.PARTIAL)

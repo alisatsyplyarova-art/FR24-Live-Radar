@@ -186,4 +186,4 @@ def build_area_request_body(
         1: _length_field(1, new_bounds),
         10: _length_field(10, mask_payload),
     })
-    return b"\\x00" + len(new_payload).to_bytes(4, "big") + new_payload
+    return b"\x00" + len(new_payload).to_bytes(4, "big") + new_payload

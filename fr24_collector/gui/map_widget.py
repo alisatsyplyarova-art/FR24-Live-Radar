@@ -116,7 +116,9 @@ else:
             if self._pending_track is not None:
                 self.set_track(self._pending_track)
             if self._pending_center is not None:
-                self.center_on_coordinates(*self._pending_center)
+                pending_center = self._pending_center
+                self._pending_center = None
+                self.center_on_coordinates(*pending_center)
 
         def _run_js(self, expression: str) -> None:
             if self._ready:
@@ -157,7 +159,10 @@ else:
                 raise ValueError("Map center is outside geographic bounds")
             if isinstance(zoom, bool) or not isinstance(zoom, int) or not 1 <= zoom <= self._max_zoom:
                 raise ValueError("Map zoom is outside allowed range")
-            self._pending_center = (latitude, longitude, zoom)
+            self._center = (latitude, longitude)
+            self._zoom = zoom
+            if not self._ready:
+                self._pending_center = (latitude, longitude, zoom)
             self._run_js(
                 f"window.fr24Map.centerOnCoordinates({latitude:.7f}, {longitude:.7f}, {zoom});"
             )

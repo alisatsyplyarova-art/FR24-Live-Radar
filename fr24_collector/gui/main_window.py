@@ -11,6 +11,7 @@ from ..config.settings import save_settings
 from ..core.events import EventBus
 from ..archive.retention import TrackRetentionPolicy
 from ..archive.capture_retention import RawCaptureRetentionPolicy
+from ..services.analysis import build_analysis_snapshot
 from .map_widget import MapWidget
 
 
@@ -89,6 +90,8 @@ else:
             self._last_retention_preview = None
             self._history_points = []
             self._history_play_index = 0
+            self._analysis_busy = False
+            self._analysis_worker = None
             self._relay = _EventRelay(self)
             self._relay.received.connect(self._on_event)
             self._unsubscribe = self.event_bus.subscribe("*", self._relay.received.emit)
@@ -101,7 +104,7 @@ else:
             self._build_flights_tab()
             self._build_aircraft_tab()
             self._build_history_tab()
-            self._build_placeholder_tab("Анализ", "Статистика и аналитические инструменты будут подключены следующим этапом.")
+            self._build_analysis_tab()
             self._build_settings_tab()
             self._load_initial_archive()
             self.statusBar().showMessage("Сборщик остановлен")
@@ -225,6 +228,104 @@ else:
             label.setWordWrap(True)
             layout.addWidget(label)
             self.tabs.addTab(tab, title)
+
+        def _build_analysis_tab(self) -> None:
+            tab = QWidget()
+            layout = QVBoxLayout(tab)
+            controls = QHBoxLayout()
+            self.analysis_refresh_button = QPushButton("Обновить анализ архива")
+            self.analysis_refresh_button.setEnabled(self.runtime is not None)
+            self.analysis_refresh_button.clicked.connect(self._refresh_analysis)
+            self.analysis_status = QLabel("Анализ использует только локальный архив; дополнительные FR24-запросы не выполняются.")
+            controls.addWidget(self.analysis_refresh_button)
+            controls.addWidget(self.analysis_status, 1)
+            layout.addLayout(controls)
+
+            self.analysis_summary_table = QTableWidget(0, 2)
+            self.analysis_summary_table.setHorizontalHeaderLabels(["Показатель", "Значение"])
+            self.analysis_summary_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+            self.analysis_summary_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+            layout.addWidget(self.analysis_summary_table, 1)
+
+            self.analysis_breakdown_table = QTableWidget(0, 3)
+            self.analysis_breakdown_table.setHorizontalHeaderLabels(["Категория", "Значение", "Количество"])
+            self.analysis_breakdown_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+            self.analysis_breakdown_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+            layout.addWidget(self.analysis_breakdown_table, 2)
+            self.tabs.addTab(tab, "Анализ")
+
+        def _refresh_analysis(self) -> None:
+            if self._analysis_busy:
+                return
+            if (
+                self.flight_repository is None
+                or self.aircraft_repository is None
+                or self.track_repository is None
+            ):
+                self.analysis_status.setText("Архив недоступен: сначала настройте runtime.")
+                return
+            self._analysis_busy = True
+            self.analysis_refresh_button.setEnabled(False)
+            self.analysis_status.setText("Чтение локального архива…")
+            flights = self.flight_repository
+            aircraft = self.aircraft_repository
+            tracks = self.track_repository
+            worker = _BackgroundTask(
+                lambda: build_analysis_snapshot(flights, aircraft, tracks)
+            )
+            worker.signals.completed.connect(self._analysis_completed)
+            worker.signals.failed.connect(self._analysis_failed)
+            self._analysis_worker = worker
+            QThreadPool.globalInstance().start(worker)
+
+        def _analysis_completed(self, snapshot) -> None:
+            self._analysis_busy = False
+            self.analysis_refresh_button.setEnabled(self.runtime is not None)
+            total = snapshot.flight_count
+
+            def coverage(value: int) -> str:
+                return f"{value}/{total} ({value / total:.1%})" if total else "0/0"
+
+            summary = [
+                ("Рейсы", snapshot.flight_count),
+                ("Самолёты", snapshot.aircraft_count),
+                ("Точек трека", snapshot.track_point_count),
+                ("Активные рейсы", snapshot.active_flight_count),
+                ("Завершённые рейсы", snapshot.completed_flight_count),
+                ("Рейсы с ICAO24", coverage(snapshot.flights_with_icao24)),
+                ("Рейсы с регистрацией", coverage(snapshot.flights_with_registration)),
+                ("Рейсы с типом самолёта", coverage(snapshot.flights_with_aircraft_type)),
+                ("Рейсы с маршрутом", coverage(snapshot.flights_with_route)),
+                ("Средняя высота, ft", round(snapshot.average_altitude_ft, 1) if snapshot.average_altitude_ft is not None else "—"),
+                ("Средняя скорость, kt", round(snapshot.average_ground_speed_kt, 1) if snapshot.average_ground_speed_kt is not None else "—"),
+            ]
+            self.analysis_summary_table.setRowCount(len(summary))
+            for row, (label, value) in enumerate(summary):
+                self.analysis_summary_table.setItem(row, 0, QTableWidgetItem(str(label)))
+                self.analysis_summary_table.setItem(row, 1, QTableWidgetItem(str(value)))
+
+            breakdown = []
+            for category, items in (
+                ("Статус", snapshot.statuses),
+                ("Источник трека", snapshot.track_sources),
+                ("Аэропорт отправления", snapshot.origins[:10]),
+                ("Аэропорт назначения", snapshot.destinations[:10]),
+                ("Маршрут", snapshot.routes[:10]),
+            ):
+                breakdown.extend((category, name, count) for name, count in items)
+            self.analysis_breakdown_table.setRowCount(len(breakdown))
+            for row, (category, name, count) in enumerate(breakdown):
+                self.analysis_breakdown_table.setItem(row, 0, QTableWidgetItem(str(category)))
+                self.analysis_breakdown_table.setItem(row, 1, QTableWidgetItem(str(name)))
+                self.analysis_breakdown_table.setItem(row, 2, QTableWidgetItem(str(count)))
+            self.analysis_status.setText("Анализ завершён. Использованы только локальные файлы.")
+            self.statusBar().showMessage("Анализ архива обновлён", 5000)
+
+        def _analysis_failed(self, message: str) -> None:
+            self._analysis_busy = False
+            self.analysis_refresh_button.setEnabled(self.runtime is not None)
+            self.analysis_status.setText(f"Ошибка анализа: {message}")
+            QMessageBox.warning(self, "Анализ архива", message)
 
         def _build_history_tab(self) -> None:
             tab = QWidget()
@@ -964,6 +1065,7 @@ else:
             self.backup_create_button.setEnabled(True)
             self.backup_verify_button.setEnabled(True)
             self.backup_restore_button.setEnabled(True)
+            self.analysis_refresh_button.setEnabled(True)
             self._last_retention_preview = None
             self._load_initial_archive()
             self._set_runtime_status("Runtime сконфигурирован; сбор остановлен")
@@ -1303,10 +1405,10 @@ else:
             self.statusBar().showMessage(f"Состояние: {status}")
 
         def closeEvent(self, event) -> None:
-            if self._retention_busy or self._backup_busy:
+            if self._retention_busy or self._backup_busy or self._analysis_busy:
                 QMessageBox.warning(
                     self, "Обслуживание архива",
-                    "Дождитесь завершения операции с архивом или резервной копией.",
+                    "Дождитесь завершения операции с архивом, анализом или резервной копией.",
                 )
                 event.ignore()
                 return

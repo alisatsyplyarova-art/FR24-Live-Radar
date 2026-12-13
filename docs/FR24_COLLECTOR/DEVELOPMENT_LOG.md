@@ -25,7 +25,7 @@
 - `fr24_collector/config/settings.py`: versioned JSON settings, validation, secret-key rejection, atomic save.
 - `config/settings.example.json`: безопасный пример настроек без секретов.
 - `fr24_collector/archive/json_store.py`: atomic JSON write, previous version backup, append/read JSONL with strict integrity checks.\n- `fr24_collector/archive/serialization.py`: schema v1 serialization/deserialization for Aircraft, Flight, TrackPoint and FieldValue metadata.\n- `fr24_collector/archive/repositories.py`: file-backed Aircraft/Flight repositories and append-only TrackRepository with timestamp deduplication and separate conflict JSONL.
-- `tests/test_domain_models.py`, `tests/test_settings.py`, `tests/test_archive_store.py`, `tests/test_merge.py`, `tests/test_repositories.py`: standard-library unittest tests.
+- `tests/`: unit tests моделей, identity/lifecycle/merge, settings, JSON/JSONL repositories, manifest/index rebuild, network policies, radar area scheduling.
 - `.github/workflows/fr24-collector-tests.yml`: запуск unittest на push в рабочую ветку и PR в main.
 
 ## Важные ограничения текущей реализации
@@ -43,7 +43,7 @@
 
 - Источники старого проекта просмотрены: `.gitignore`, `requirements.txt`, `model.py`, `feed_decoder.py`, `grpc_web.py`, `live_collector.py`, `track_export.py`.
 - Подтверждено, что существующий root-level код — исследовательский/старый collector; он оставлен без изменений.
-- GitHub Actions run #5 для commit `c5856f9d047ca60e2f1ad818dfb20d80daf260df` завершился успешно: job `unit-tests`, conclusion `success`.\n- CI для commit `a17d9af233bc0546319f88d23bf0d33b7b1e3e41` завершился успешно.\n- CI для commit `130ac766bff3cc5702655be313ef4e3df4ff0970` прошёл шаг `Run standard-library unit tests` успешно; post-job cleanup был ещё in progress при последней проверке.\n- Run: https://github.com/alisatsyplyarova-art/FR24-Live-Radar/actions/runs/49088906752\n- CI подтверждает прохождение текущих standard-library unittest. Локальный запуск в Windows в этой сессии не выполнялся.
+- GitHub Actions run #5 для commit `c5856f9d047ca60e2f1ad818dfb20d80daf260df` завершился успешно: job `unit-tests`, conclusion `success`.\n- CI для commit `a17d9af233bc0546319f88d23bf0d33b7b1e3e41` завершился успешно.\n- CI для commit `130ac766bff3cc5702655be313ef4e3df4ff0970` прошёл шаг `Run standard-library unit tests` успешно.\n- CI для commit `037a56ec9fd85bf1a85ab0305c547aee78381543` прошёл шаг `Run standard-library unit tests` успешно; все шаги job завершены успешно при последней проверке.\n- Run: https://github.com/alisatsyplyarova-art/FR24-Live-Radar/actions/runs/49088906752\n- CI подтверждает прохождение текущих standard-library unittest. Локальный запуск в Windows в этой сессии не выполнялся.
 - Секретные HAR/cookies/runtime config не добавлялись.
 - `main` не изменялась.
 
@@ -56,4 +56,4 @@
 - проверки и их фактический результат;
 - известные ограничения;
 - следующий конкретный шаг.
-\n## Следующий этап\n\nСледующий этап: manifest/index rebuild и crash recovery/quarantine; затем Network transport и schedulers.\n
+\n## Следующий этап\n\nСледующий этап: устойчивость архива (crash recovery/quarantine, ArchiveWriter/backpressure), затем полноценные LiveFeed/FlightDetails schedulers и интеграция transport с decoder.\n\n## Network foundation — ограничения\n\n- HTTP/2 transport реализован, но ещё не соединён с HAR template loader и FR24 request orchestration.\n- RateLimiter пока задаёт общий минимальный интервал, не token-bucket и не динамический budget.\n- Radar area scheduler выбирает due area; геометрическое объединение/разделение зон пока не реализовано.\n- Enrichment queue и её persistence пока не реализованы.\n- HTTP response status и gRPC trailer должны проверяться вызывающим orchestration layer; transport сам не объявляет RPC успешным.\n

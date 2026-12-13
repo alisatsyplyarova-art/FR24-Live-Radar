@@ -7,6 +7,7 @@ from typing import Any
 
 from ..config.settings import save_settings
 from ..core.events import EventBus
+from ..archive.retention import TrackRetentionPolicy
 from .map_widget import MapWidget
 
 
@@ -512,6 +513,8 @@ else:
             self.track_repository = runtime.track_repository
             self.start_button.setEnabled(True)
             self.stop_button.setEnabled(False)
+            self.retention_preview_button.setEnabled(True)
+            self.retention_apply_button.setEnabled(True)
             self._load_initial_archive()
             self._set_runtime_status("Runtime сконфигурирован; сбор остановлен")
 
@@ -550,6 +553,20 @@ else:
                     attribution=map_settings["attribution"],
                     max_zoom=map_settings["max_zoom"],
                 )
+                if self.runtime is not None:
+                    retention_days = (
+                        None if archive["track_retention_unlimited"]
+                        else archive["track_retention_days"]
+                    )
+                    self.runtime.retention_manager.update_policy(TrackRetentionPolicy(
+                        max_age_days=retention_days,
+                        max_size_bytes=(
+                            archive["max_size_gb"] * 1024**3
+                            if archive["max_size_gb"] is not None else None
+                        ),
+                        protected_flight_ids=frozenset(archive.get("protected_flight_ids", [])),
+                        protect_active_flights=True,
+                    ))
             except Exception as exc:
                 QMessageBox.warning(self, "Ошибка настроек", str(exc))
                 return

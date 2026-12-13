@@ -88,6 +88,7 @@ class Aircraft:
     flight_ids: set[str] = field(default_factory=set)
     first_seen: datetime = field(default_factory=utc_now)
     last_seen: datetime = field(default_factory=utc_now)
+    icao24_metadata: FieldValue[str] | None = None
 
     def __post_init__(self) -> None:
         self.icao24 = normalize_icao24(self.icao24)
@@ -123,6 +124,7 @@ class Flight:
     last_details_update: datetime | None = None
     completed_at: datetime | None = None
     conflicts: list[dict[str, Any]] = field(default_factory=list)
+    aircraft_icao24_metadata: FieldValue[str] | None = None
 
     def __post_init__(self) -> None:
         self.fr24_id = str(self.fr24_id).strip()

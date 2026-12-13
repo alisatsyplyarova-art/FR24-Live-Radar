@@ -271,3 +271,16 @@
 - Устранён повторяющийся элемент auto-cleanup в настройках; осталась одна настройка с default off.
 - Закрытие окна блокируется, пока выполняется фоновый preview/cleanup, чтобы не прервать файловую операцию.
 - GitHub Actions run `49095600577`, commit `83c9a5abd2868b5b924d83e0eacb992c7b905cb4`: workflow success, **157 tests passed**.
+
+
+## Verified backup/restore and GUI controls — 2026-12-13
+
+- Реализован `BackupManager`: снимок категорий settings/archive и опционально captures/logs; manifest содержит schema version, file count, byte count, per-file size и SHA-256.
+- Создание выполняется во временном каталоге; каждый файл сверяется с manifest до атомарной публикации готовой копии. Встроенные backup-каталоги исключаются из повторного backup; HAR, cookie/auth/token/secret файлы и symlink sources исключены.
+- Проверка backup валидирует manifest, безопасные относительные пути, symlink containment, размер и SHA-256.
+- Restore разрешён только после полной проверки backup, создаёт safety backup текущих данных, восстанавливает файлы через атомарную замену и не удаляет дополнительные текущие файлы. Восстановление требует остановленного сборщика; после операции GUI закрывается для перезапуска с восстановленными настройками.
+- Snapshot barrier ArchiveWriter блокирует новые submissions и дожидается очереди записи; TrackRepository maintenance lock синхронизирует track writes/retention/backup. Restore держит согласованный snapshot lock и при создании safety backup.
+- В GUI добавлены: создание backup (с необязательными captures/logs), проверка последней копии и выбор/восстановление копии; операции выполняются в background worker. Закрытие окна блокируется во время backup/restore/retention.
+- Runtime exposes `backup_manager`; после остановки закрытого runtime GUI создаёт отдельный manager без закрытого writer для безопасной операции.
+- GitHub Actions run `49095926273`, commit `fa4c0e58229fdfdadeb3596ec70c444cfd68d1d1`: **163 tests passed**, workflow success.
+- Ограничения: GUI restore завершает работу приложения, пользователь запускает его повторно вручную; полный self-contained Windows package и clean-machine restore test ещё не выполнены.

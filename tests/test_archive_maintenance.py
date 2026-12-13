@@ -46,7 +46,7 @@ class ArchiveMaintenanceServiceTests(unittest.TestCase):
         current = [NOW]
         manager = FakeManager(errors=("write failed",))
         service = ArchiveMaintenanceService(
-            manager, interval_seconds=86400, clock=lambda: current[0],
+            manager, interval_seconds=86400, auto_cleanup_enabled=True, clock=lambda: current[0],
         )
         service.run_once()
         current[0] += timedelta(days=1)

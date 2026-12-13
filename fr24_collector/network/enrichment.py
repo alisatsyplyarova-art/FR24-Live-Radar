@@ -65,7 +65,8 @@ class EnrichmentQueue:
                     existing.priority = priority
                     heapq.heappush(self._pending, (-priority, next(self._sequence), identifier))
                 return False
-            if len(self._pending) >= self.max_pending:
+            pending_count = sum(1 for item in self._jobs.values() if item.state == "pending")
+            if pending_count >= self.max_pending:
                 raise OverflowError("FlightDetails enrichment queue is full")
             job = EnrichmentJob(identifier, int(priority), moment, next_attempt_at=moment)
             self._jobs[identifier] = job
@@ -95,6 +96,8 @@ class EnrichmentQueue:
             return None
 
     def complete(self, fr24_id: str, *, result: str, now: datetime | None = None, error: str | None = None) -> None:
+        if result not in {"success", "not_found", "error"}:
+            raise ValueError("result must be success, not_found or error")
         moment = now or datetime.now(timezone.utc)
         if moment.tzinfo is None or moment.utcoffset() is None:
             raise ValueError("now must be timezone-aware")

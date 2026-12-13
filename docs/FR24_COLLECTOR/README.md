@@ -28,6 +28,8 @@
 
 ## Документы
 
+| [HANDOFF_2026-12-13.md](HANDOFF_2026-12-13.md) | Полная точка восстановления: архитектура, код, тесты, успешная Windows-сборка, ссылки, ограничения и следующий план |
+
 | Документ | Содержание |
 |---|---|
 | [PROJECT_SPEC.md](PROJECT_SPEC.md) | Цели, границы, доменная модель, жизненный цикл, архитектура и ограничения |
@@ -53,7 +55,7 @@
 
 ## Где продолжать
 
-Следующий этап: Analysis dashboard, Flight/Aircraft detail and filters, structured logging, backup pruning, Windows UI validation and EXE packaging. History, raw capture/track retention, backup/verify/restore and online map foundation are implemented.
+Следующий этап: сохранить временный Windows artifact до истечения срока, провести пользовательскую проверку на чистой Windows 10/11, затем продолжить Flight/Aircraft detail/provenance, фильтры, structured logging и backup pruning. History, local Analysis, raw capture/track retention, backup/verify/restore и Windows CI EXE build/smoke-test уже реализованы.
 
 ## Статусы
 
@@ -64,4 +66,4 @@
 - **ПРОВЕРЕНО** — подтверждено кодом, экспериментом или фактическим результатом.
 - **НЕ РЕАЛИЗОВАНО** — описано, но кода пока нет.
 
-Последнее обновление: 2026-12-13. Последняя проверенная реализация: commit `9bde437c208b808cccf319a60074c2615e84ae78` (GitHub Actions run `49097804922`: 178 tests, success). Реализованы History playback/export, local Analysis dashboard, track/raw capture retention (с отдельными лимитами), файловые backup/restore. Windows EXE workflow создан, smoke-test ещё выполняется.
+Последнее обновление: 2026-12-13. Последний документальный HEAD: `f1df5c763041fd3e00ac065aceda3ab571b4dd3e`. Проверенная кодовая версия: `9bde437c208b808cccf319a60074c2615e84ae78` (178 tests passed). Windows one-file EXE build, 6-second smoke-test и artifact upload прошли успешно: run `49097804918`. Полный handoff: `HANDOFF_2026-12-13.md`. Временный artifact действует до 2026-12-20 10:25:11 UTC.

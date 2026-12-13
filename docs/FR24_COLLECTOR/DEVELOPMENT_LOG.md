@@ -206,3 +206,14 @@
 - Проверки выполняются GitHub Actions; GUI не запускался на Windows в этой сессии, поэтому совместимость Qt WebEngine и фактическая отрисовка карты на целевой машине пока не подтверждены.
 - Секреты HAR, Cookie и Authorization не добавляются в репозиторий. HAR читается локально, заголовки фильтруются allowlist.
 - Текущий функциональный статус: сборщик можно конфигурировать и запускать из GUI; полноценные разделы History/Analysis, retention UI, backup/restore, экспортные экраны и Windows packaging ещё не реализованы.
+
+
+## GUI CI regression closed — 2026-12-13
+
+- CI run `49094546630` показал, что после исправления HTML-атрибуции остался устаревший тест: он ожидал строки `window.fr24Map.updateFlights`, хотя генератор корректно экспортирует API как объект `window.fr24Map = { updateFlights: ..., setTrack: ... }`.
+- Исправлен тест на проверку фактических членов API объекта; runtime HTML не менялся. Commit: `ea7f4fa6cf7a6234adb24df75fe3cb6c99671f6f`.
+- Добавлены тесты безопасного импорта необязательных desktop-модулей без установленного PySide6. Commit: `b31970009bb1fcadaf8252c308d5ecdef9ea77df`.
+- GitHub Actions run `49094597398` для commit `b31970009bb1fcadaf8252c308d5ecdef9ea77df` завершился success: **145 tests passed**.
+- Предыдущие failed runs относятся к устаревшему тестовому ожиданию; текущая вершина ветки прошла полный standard-library unittest workflow.
+- Текущий branch checkpoint: `b31970009bb1fcadaf8252c308d5ecdef9ea77df`.
+- Следующая работа: покрыть GUI-логику через тестируемые независимые модели/контроллеры, проверить сохранение настроек и lifecycle при ошибках старта/остановки, затем перейти к retention/backup/History.

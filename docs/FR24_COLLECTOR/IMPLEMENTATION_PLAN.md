@@ -200,3 +200,9 @@ See [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for exact files, commits, test stat
 - Scheduled cleanup is disabled by default. User must explicitly enable daily automatic cleanup; manual cleanup always requires preview and confirmation.
 - The max-size cap currently applies to Track JSONL total, not all archive subfolders. Raw captures and backup retention are separate future work.
 - Verified CI: run `49095346686`, commit `cf52ff1f32ea7c0365b630703c78ec296b39193b`, 157 tests passed.
+
+
+## 11. Latest verified test checkpoint
+
+- GitHub Actions run `49095440901`, commit `ac1cdad945a34835e1aa95f866a044d8b663df9e`: **157 tests passed**.
+- Retention policy is configurable in GUI; automatic daily cleanup is opt-in and defaults off. Manual preview/confirm/apply is available.

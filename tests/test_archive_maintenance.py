@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 import unittest
 
 from fr24_collector.archive.retention import RetentionPreview, RetentionResult
+from fr24_collector.archive.capture_retention import RawCaptureRetentionPreview, RawCaptureRetentionResult
 from fr24_collector.services.archive_maintenance import ArchiveMaintenanceService
 
 
@@ -65,6 +66,37 @@ class ArchiveMaintenanceServiceTests(unittest.TestCase):
         current[0] += timedelta(days=2)
         self.assertIsNone(service.run_once())
         self.assertEqual(manager.calls, [])
+
+    def test_combines_track_and_raw_capture_cleanup_results(self):
+        class FakeRawManager:
+            def preview(self, *, now):
+                return RawCaptureRetentionPreview(
+                    generated_at=now, cutoff=None, total_before_bytes=20,
+                    total_after_bytes=10, bytes_reclaimable=10, files_to_delete=1,
+                    protected_files=2, skipped_files=(), warnings=(),
+                    over_limit_after_cleanup=False,
+                )
+            def apply(self, *, now):
+                return RawCaptureRetentionResult(
+                    preview=self.preview(now=now), deleted_paths=(), errors=(),
+                )
+
+        manager = FakeManager()
+        service = ArchiveMaintenanceService(
+            manager,
+            raw_capture_manager=FakeRawManager(),
+            auto_cleanup_enabled=True,
+            interval_seconds=86400,
+            clock=lambda: NOW,
+        )
+        preview = service.preview()
+        self.assertEqual(preview.total_before_bytes, 120)
+        self.assertEqual(preview.total_after_bytes, 60)
+        self.assertEqual(preview.bytes_reclaimable, 60)
+        self.assertEqual(preview.files_to_delete, 1)
+        result = service.run_now()
+        self.assertEqual(result.errors, ())
+        self.assertEqual(result.preview.records_removed, 2)
 
     def test_manual_cleanup_resets_next_scheduled_run(self):
         manager = FakeManager()

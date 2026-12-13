@@ -64,6 +64,10 @@ class BackupManager:
     ) -> None:
         self.root = Path(root).resolve()
         self.settings_path = Path(settings_path).resolve()
+        try:
+            self.settings_path.relative_to(self.root)
+        except ValueError as exc:
+            raise BackupError("Settings file must be inside the Collector root for backup") from exc
         self.backup_root = self.root / "backups" / "snapshots"
         self.archive_writer = archive_writer
         self.track_repository = track_repository
@@ -80,6 +84,8 @@ class BackupManager:
 
     @staticmethod
     def _safe_relative(value: str) -> Path:
+        if not isinstance(value, str) or "\\" in value or "\x00" in value or ":" in value:
+            raise BackupError(f"Unsafe backup path: {value!r}")
         relative = PurePosixPath(value)
         if relative.is_absolute() or not relative.parts or any(part in {"..", "."} for part in relative.parts):
             raise BackupError(f"Unsafe backup path: {value!r}")
@@ -92,12 +98,12 @@ class BackupManager:
             return True
         except ValueError:
             pass
-        if self.har_path is not None:
-            try:
-                if resolved == self.har_path:
-                    return True
-            except UnboundLocalError:
-                pass
+        try:
+            resolved.relative_to(self.root)
+        except ValueError:
+            return True
+        if self.har_path is not None and resolved == self.har_path:
+            return True
         lowered = path.name.lower()
         if path.is_symlink() or lowered in {".env", "cookies.json", "auth.json", "secrets.json"}:
             return True

@@ -81,6 +81,8 @@ else:
             self._selected_flight_id: str | None = None
             self._retention_busy = False
             self._retention_worker = None
+            self._backup_busy = False
+            self._backup_worker = None
             self._last_retention_preview = None
             self._relay = _EventRelay(self)
             self._relay.received.connect(self._on_event)
@@ -446,6 +448,152 @@ else:
                 return
             self._radar_areas.pop(row)
             self._refresh_radar_area_table()
+
+        def _backup_manager_without_writer(self):
+            from ..archive.backup import BackupManager
+            return BackupManager(
+                root=self.runtime.root,
+                settings_path=self.settings_path,
+                archive_writer=None,
+                track_repository=self.runtime.track_repository,
+                har_path=self.settings.get("fr24", {}).get("har_path") or None,
+            )
+
+        def _start_backup_task(self, mode: str, callback) -> None:
+            if self.runtime is None or self._backup_busy:
+                return
+            self._backup_busy = True
+            for button in (
+                self.backup_create_button,
+                self.backup_verify_button,
+                self.backup_restore_button,
+            ):
+                button.setEnabled(False)
+            self.statusBar().showMessage("Выполняется операция резервного копирования…")
+            worker = _BackgroundTask(callback)
+            worker.signals.completed.connect(
+                lambda result, task_mode=mode: self._backup_completed(task_mode, result)
+            )
+            worker.signals.failed.connect(self._backup_failed)
+            self._backup_worker = worker
+            QThreadPool.globalInstance().start(worker)
+
+        def _create_backup(self) -> None:
+            if self.runtime is None:
+                return
+            manager = self.runtime.backup_manager
+            categories = ["settings", "archive"]
+            if self.backup_include_captures.isChecked():
+                categories.append("captures")
+            if self.backup_include_logs.isChecked():
+                categories.append("logs")
+            self._start_backup_task(
+                "create",
+                lambda: manager.create_backup(categories=categories),
+            )
+
+        def _verify_latest_backup(self) -> None:
+            if self.runtime is None:
+                return
+            manager = self.runtime.backup_manager
+            candidates = sorted(
+                manager.backup_root.glob("backup_*"),
+                reverse=True,
+            ) if manager.backup_root.exists() else []
+            if not candidates:
+                QMessageBox.information(self, "Резервные копии", "Резервных копий пока нет.")
+                return
+            latest = candidates[0]
+            self._start_backup_task("verify", lambda: manager.verify_backup(latest))
+
+        def _restore_backup(self) -> None:
+            if self.runtime is None:
+                return
+            state = getattr(self.application_core.state, "value", self.application_core.state)
+            if state != "stopped":
+                QMessageBox.warning(
+                    self, "Восстановление",
+                    "Перед восстановлением остановите сборщик.",
+                )
+                return
+            if getattr(self.application_core, "can_start", False):
+                if not self.application_core.stop(timeout=10):
+                    QMessageBox.warning(self, "Восстановление", "Не удалось завершить работу сборщика.")
+                    return
+            selected = QFileDialog.getExistingDirectory(
+                self,
+                "Выбрать резервную копию",
+                str(self.runtime.backup_manager.backup_root),
+            )
+            if not selected:
+                return
+            answer = QMessageBox.question(
+                self,
+                "Восстановление архива",
+                "Текущие настройки и файлы будут сохранены в отдельную safety-копию. "
+                "Файлы из выбранной копии будут восстановлены; дополнительные текущие файлы не удаляются. "
+                "После восстановления приложение закроется для перезагрузки данных. Продолжить?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            manager = self._backup_manager_without_writer()
+            self._start_backup_task(
+                "restore",
+                lambda: manager.restore_backup(selected),
+            )
+
+        def _backup_completed(self, mode: str, result) -> None:
+            self._backup_busy = False
+            enabled = self.runtime is not None
+            for button in (
+                self.backup_create_button,
+                self.backup_verify_button,
+                self.backup_restore_button,
+            ):
+                button.setEnabled(enabled)
+            if mode == "create":
+                message = (
+                    f"Создана копия: {result.path}\n"
+                    f"Файлов: {result.file_count}\n"
+                    f"Размер: {self._format_bytes(result.total_bytes)}"
+                )
+                QMessageBox.information(self, "Резервная копия", message)
+            elif mode == "verify":
+                message = (
+                    f"Проверка: {'успешно' if result.valid else 'ошибка'}\n"
+                    f"Файлов: {result.file_count}\n"
+                    f"Размер: {self._format_bytes(result.total_bytes)}"
+                )
+                if result.errors:
+                    message += "\n" + "\n".join(result.errors)
+                box = QMessageBox.information if result.valid else QMessageBox.warning
+                box(self, "Проверка резервной копии", message)
+            elif mode == "restore":
+                message = (
+                    f"Восстановлено файлов: {result.restored_files}\n"
+                    f"Safety-копия текущего состояния: {result.safety_backup}"
+                )
+                if result.errors:
+                    message += "\nОшибки:\n" + "\n".join(result.errors)
+                    QMessageBox.warning(self, "Восстановление завершено с ошибками", message)
+                else:
+                    QMessageBox.information(self, "Восстановление завершено", message)
+                self.close()
+            self.statusBar().showMessage("Операция резервного копирования завершена", 7000)
+
+        def _backup_failed(self, message: str) -> None:
+            self._backup_busy = False
+            enabled = self.runtime is not None
+            for button in (
+                self.backup_create_button,
+                self.backup_verify_button,
+                self.backup_restore_button,
+            ):
+                button.setEnabled(enabled)
+            QMessageBox.warning(self, "Ошибка резервного копирования", message)
+            self.statusBar().showMessage("Ошибка резервного копирования", 7000)
 
         @staticmethod
         def _format_bytes(value: int) -> str:

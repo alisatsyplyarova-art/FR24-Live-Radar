@@ -44,6 +44,7 @@
 - [ ] ordinary + selected feed mapping into domain models.
 - [ ] ExtraFlightInfo field adapter and identity evidence checks.
 - [ ] FlightDetails typed decoder integration.
+- [x] Corrected TrackPoint source_frame provenance to use gRPC frame index.
 - [ ] Raw-to-decoded traceability and safe golden fixtures.
 
 ### Phase 4 — Network Engine
@@ -64,7 +65,8 @@
 - [x] Torn-tail recovery with original preservation and SHA-256 verification.
 - [x] Middle-corruption detection; complete corrupt lines are never silently truncated.
 - [ ] Dedicated quarantine/review workflow for middle-corruption files.
-- [ ] ArchiveWriter queue/backpressure and crash recovery.
+- [x] ArchiveWriter bounded queue/backpressure and worker lifecycle foundation.
+- [x] Track JSONL torn-tail recovery with verified original copy.
 - [ ] Backup/restore integrity workflow.
 - [ ] Retention preview and configurable cleanup.
 - [ ] Crash/recovery tests.

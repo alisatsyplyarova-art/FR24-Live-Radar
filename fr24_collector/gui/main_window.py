@@ -365,7 +365,8 @@ else:
             ])
             if fr24_id:
                 self._selected_flight_id = str(fr24_id)
-                self.map_widget.center_on_flight(str(fr24_id))
+            first = self._history_points[0]
+            self.map_widget.center_on_coordinates(first.latitude, first.longitude)
             self.tabs.setCurrentIndex(0)
 
         def _toggle_history_playback(self) -> None:
@@ -398,9 +399,7 @@ else:
                 {"latitude": item.latitude, "longitude": item.longitude}
                 for item in self._history_points[:self._history_play_index]
             ])
-            fr24_id = self.history_flight_combo.currentData()
-            if fr24_id:
-                self.map_widget.center_on_flight(str(fr24_id))
+            self.map_widget.center_on_coordinates(point.latitude, point.longitude)
             if self._history_play_index >= len(self._history_points):
                 self.history_timer.stop()
                 self.history_play_button.setText("Воспроизвести")
@@ -439,15 +438,21 @@ else:
                 elif file_type == "json":
                     target.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
                 else:
+                    coordinates = [
+                        [point.longitude, point.latitude]
+                        for point in self._history_points
+                    ]
+                    geometry = (
+                        {"type": "Point", "coordinates": coordinates[0]}
+                        if len(coordinates) == 1
+                        else {"type": "LineString", "coordinates": coordinates}
+                    )
                     geojson = {
                         "type": "FeatureCollection",
                         "features": [{
                             "type": "Feature",
                             "properties": {"fr24_id": fr24_id, "point_count": len(records)},
-                            "geometry": {
-                                "type": "LineString",
-                                "coordinates": [[point.longitude, point.latitude] for point in self._history_points],
-                            },
+                            "geometry": geometry,
                         }],
                     }
                     target.write_text(json.dumps(geojson, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -28,7 +28,10 @@ class ArchiveMaintenanceService:
         self.next_run_at: datetime | None = None
 
     def preview(self):
-        return self.manager.preview(now=self.clock())
+        now = self.clock()
+        if now.tzinfo is None or now.utcoffset() is None:
+            raise ValueError("Maintenance clock must return timezone-aware datetime")
+        return self.manager.preview(now=now.astimezone(timezone.utc))
 
     def run_now(self) -> RetentionResult:
         now = self.clock()

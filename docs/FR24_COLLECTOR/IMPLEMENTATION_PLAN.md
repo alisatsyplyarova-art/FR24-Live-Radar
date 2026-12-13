@@ -131,7 +131,7 @@ A module is complete only when:
 
 - GitHub repository `alisatsyplyarova-art/FR24-Live-Radar` exists; default branch is `main`.
 - New branch `feature/fr24-collector-architecture` was created from `main`.
-- Architecture docs and development log are present in that branch.\n- Initial domain models, identity rules, lifecycle guards, provenance-aware merge, JSON settings, serializers, file repositories, track deduplication and unit tests have been added.\n- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC and LiveFeed executor additions; latest verified test step for commit `e2422ec4` succeeded.\n- A GitHub Actions unittest workflow has been added; its result is not yet confirmed.
+- Architecture docs and development log are present in that branch.\n- Initial domain models, identity rules, lifecycle guards, provenance-aware merge, JSON settings, serializers, file repositories, track deduplication and unit tests have been added.\n- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test step for commit `9e588223` succeeded.\n- A GitHub Actions unittest workflow has been added; its result is not yet confirmed.
 - Existing README describes an older lightweight radar and local collector; this new Collector architecture is a planned evolution/rebuild and does not imply that the old code already implements these designs.
 - Source code has now been added in the new `fr24_collector/` package; legacy root modules remain unchanged.
 - Tests have not been run locally in this session; CI result must be checked. No EXE build/install was run.

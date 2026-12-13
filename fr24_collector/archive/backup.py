@@ -252,15 +252,18 @@ class BackupManager:
 
     def restore_backup(self, backup_path: str | Path) -> RestoreResult:
         source = Path(backup_path).resolve()
-        verification = self.verify_backup(source)
-        if not verification.valid:
-            raise BackupError("Restore refused: backup verification failed: " + "; ".join(verification.errors))
-        manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
-        categories = tuple(manifest["categories"])
-        safety_backup = self.create_backup(categories=categories)
         errors: list[str] = []
         restored = 0
         with self._snapshot_lock():
+            verification = self.verify_backup(source)
+            if not verification.valid:
+                raise BackupError(
+                    "Restore refused: backup verification failed: "
+                    + "; ".join(verification.errors)
+                )
+            manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
+            categories = tuple(manifest["categories"])
+            safety_backup = self.create_backup(categories=categories)
             for record in manifest["files"]:
                 try:
                     relative = self._safe_relative(record["path"])

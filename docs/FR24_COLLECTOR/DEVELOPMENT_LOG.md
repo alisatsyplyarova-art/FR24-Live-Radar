@@ -241,3 +241,17 @@
 - OSM Standard provisional default: visible attribution, stable User-Agent, browser HTTP cache, no prefetch/bulk download. Official policy: https://operations.osmfoundation.org/policies/tiles/. Public tile service is best-effort; custom HTTPS provider is configurable.
 - GUI limitations: History and Analysis are placeholders; advanced filters, detailed provenance/conflict panels, full settings pages and Windows packaging remain pending.
 - CI run `49094672387` for commit `b82b480e962d407e7671e5f9b5e1ce16adda79a4` passed all 145 standard-library tests. PySide6 runtime and visual interaction have not yet been launched on Windows in this session.
+
+
+## Track retention, backup-first cleanup and scheduled maintenance — 2026-12-13
+
+- Исправлена фактическая структура хранения runtime: Aircraft/Flight/Track repositories теперь используют `<data-root>/archive/{aircraft,flights,tracks}`, что соответствует спецификации. Enrichment queue хранится в `archive/enrichment_queue.json`.
+- Добавлен `TrackRetentionManager`: preview и применение политики days/unlimited + max size; удаляются только старые/лишние записи из Track JSONL, Aircraft/Flight JSON и raw captures не затрагиваются.
+- Активные Flight защищаются автоматически; дополнительно поддерживаются protected FR24 IDs. Повреждённые и незавершённые JSONL файлы пропускаются без изменений с предупреждением.
+- Перед переписыванием каждый исходный JSONL сохраняется в `archive/backups/retention/<run-id>/`; копия проверяется по содержимому, замена выполняется атомарно. TrackRepository сериализует append/read и retention через maintenance lock.
+- Добавлен `ArchiveMaintenanceService` и maintenance worker в ApplicationCore. Ежедневная очистка запускается только при явном включении `archive.auto_cleanup_enabled`; default — false. Ручной preview и подтверждаемая очистка доступны из GUI и выполняются в background thread.
+- Настройки GUI сохраняют срок хранения, unlimited, лимит размера и явный opt-in на ежедневную автоочистку. Политика retention обновляется без перезапуска сетевого runtime.
+- Исправлена поддержка `TrackRetentionManager.update_policy()`, используемая GUI при сохранении настроек.
+- Добавлены тесты retention, сохранения оригиналов, защиты active flights, лимита размера, повреждённых файлов, ежедневного scheduler и explicit opt-in.
+- GitHub Actions run `49095346686`, commit `cf52ff1f32ea7c0365b630703c78ec296b39193b`: **157 tests passed**, workflow success.
+- Ограничение: лимит размера пока применяется к суммарному размеру Track JSONL, а не ко всему каталогу archive; raw captures и backup retention имеют отдельные будущие политики. Полноценное backup/restore проекта ещё не реализовано.

@@ -53,7 +53,7 @@
 
 ## Где продолжать
 
-Следующий этап: завершить Flight/Aircraft detail и фильтры, реализовать полный backup/restore и raw-capture retention, structured logging, затем Windows UI validation и EXE packaging. Track retention и online map foundation уже реализованы.
+Следующий этап: raw-capture/backup retention, Flight/Aircraft detail and filters, structured logging, Windows UI validation and EXE packaging. File backup/verify/restore foundation is implemented. Track retention и online map foundation уже реализованы.
 
 ## Статусы
 
@@ -64,4 +64,4 @@
 - **ПРОВЕРЕНО** — подтверждено кодом, экспериментом или фактическим результатом.
 - **НЕ РЕАЛИЗОВАНО** — описано, но кода пока нет.
 
-Последнее обновление: 2026-12-13. Последняя проверенная реализация: commit `ac1cdad945a34835e1aa95f866a044d8b663df9e` (GitHub Actions run `49095440901`: 157 tests, success). Реализованы track retention preview/cleanup; ежедневная автоочистка выключена по умолчанию.
+Последнее обновление: 2026-12-13. Последняя проверенная реализация: commit `78f77572748a1d146ee57c6f92919a2e2922925e` (GitHub Actions run `49095889503`: 163 tests, success). Реализованы track retention preview/cleanup; ежедневная автоочистка выключена по умолчанию.

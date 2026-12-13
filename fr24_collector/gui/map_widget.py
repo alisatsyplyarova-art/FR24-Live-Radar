@@ -42,6 +42,7 @@ else:
             attribution: str = DEFAULT_ATTRIBUTION,
             center: tuple[float, float] = (40.0, 50.0),
             zoom: int = 5,
+            max_zoom: int = 19,
             cache_directory: str | Path | None = None,
             cache_limit_mb: int = 512,
             user_agent: str = "FR24Collector/0.1.0 (desktop map)",
@@ -55,7 +56,7 @@ else:
             self._attribution = attribution
             self._center = center
             self._zoom = zoom
-            self._max_zoom = 19
+            self._max_zoom = max_zoom
             self._pending_flights: list[dict[str, Any]] = []
             self._profile = QWebEngineProfile("FR24CollectorMap", self)
             if cache_directory is not None:

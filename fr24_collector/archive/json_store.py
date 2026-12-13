@@ -1,6 +1,7 @@
 """Crash-conscious JSON and JSONL file helpers."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -98,3 +99,95 @@ def read_jsonl(path: str | Path) -> list[dict[str, Any]]:
     except OSError as exc:
         raise ArchiveError(f"Cannot read JSONL file {target}: {exc}") from exc
     return records
+
+
+
+def recover_jsonl_tail(
+    path: str | Path,
+    *,
+    quarantine_directory: str | Path | None = None,
+) -> Path | None:
+    """Recover only an incomplete final JSONL record after preserving the original.
+
+    Complete malformed lines are treated as middle corruption and are never
+    truncated. The original file is copied to quarantine and SHA-256 verified
+    before the repaired content atomically replaces it.
+    """
+    target = Path(path)
+    if not target.exists():
+        return None
+    quarantine = Path(quarantine_directory) if quarantine_directory else target.parent / "quarantine"
+    lock = _lock_for(target)
+    with lock:
+        try:
+            original = target.read_bytes()
+        except OSError as exc:
+            raise ArchiveError(f"Cannot read JSONL file for recovery {target}: {exc}") from exc
+        if not original:
+            return None
+
+        has_final_newline = original.endswith(b"\\n")
+        complete_prefix = original if has_final_newline else original[: original.rfind(b"\\n") + 1]
+        complete_records: list[dict[str, Any]] = []
+        try:
+            for line_number, raw_line in enumerate(complete_prefix.splitlines(), 1):
+                item = json.loads(raw_line.decode("utf-8"))
+                if not isinstance(item, dict):
+                    raise ValueError("JSONL record must be an object")
+                complete_records.append(item)
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            raise ArchiveError(
+                f"Middle/complete-line corruption at {target}:{line_number}; original left untouched: {exc}"
+            ) from exc
+
+        if has_final_newline:
+            return None
+
+        tail = original[len(complete_prefix):]
+        if not tail:
+            return None
+        append_newline = False
+        try:
+            final_item = json.loads(tail.decode("utf-8"))
+            if not isinstance(final_item, dict):
+                raise ValueError("JSONL record must be an object")
+            append_newline = True
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
+            append_newline = False
+
+        repaired = original + b"\\n" if append_newline else complete_prefix
+        quarantine.mkdir(parents=True, exist_ok=True)
+        backup_fd, backup_name = tempfile.mkstemp(
+            prefix=target.name + ".",
+            suffix=".original",
+            dir=quarantine,
+        )
+        backup_path = Path(backup_name)
+        temp_path: Path | None = None
+        try:
+            with os.fdopen(backup_fd, "wb") as backup_stream:
+                backup_stream.write(original)
+                backup_stream.flush()
+                os.fsync(backup_stream.fileno())
+            original_hash = hashlib.sha256(original).digest()
+            if hashlib.sha256(backup_path.read_bytes()).digest() != original_hash:
+                raise ArchiveError(f"Quarantine copy verification failed for {target}")
+
+            fd, temp_name = tempfile.mkstemp(
+                prefix=target.name + ".",
+                suffix=".recover.tmp",
+                dir=target.parent,
+            )
+            temp_path = Path(temp_name)
+            with os.fdopen(fd, "wb") as temp_stream:
+                temp_stream.write(repaired)
+                temp_stream.flush()
+                os.fsync(temp_stream.fileno())
+            os.replace(temp_path, target)
+            return backup_path
+        except Exception as exc:
+            if temp_path is not None:
+                temp_path.unlink(missing_ok=True)
+            if isinstance(exc, ArchiveError):
+                raise
+            raise ArchiveError(f"JSONL recovery failed for {target}: {exc}") from exc

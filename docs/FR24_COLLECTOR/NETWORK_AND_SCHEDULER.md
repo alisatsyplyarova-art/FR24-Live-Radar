@@ -178,3 +178,16 @@ FlightDetails has its own `FlightDetailsExecutor` and typed response decoder. It
 ## FlightDetails queue worker foundation
 
 `FlightDetailsEnrichmentService.run_once()` claims one persistent job, calls FlightDetailsExecutor, applies typed response data, writes Aircraft/Flight/TrackPoint and completes with success/not_found/error TTL. Transient exhausted HTTP/gRPC failures and archive failures are rescheduled in the JSON-backed queue. The outer continuous worker loop and ApplicationCore shutdown remain pending.
+
+## Runtime implementation checkpoint (2026-12-13)
+
+- `services/runtime.py` creates one shared HTTP/2 transport, RateLimiter and RetryManager for LiveFeed and FlightDetails; loads the local HAR using strict header allowlist; configures radar area scheduler and file-backed repositories.
+- `LiveFeedCollectorService` now enqueues incomplete active Flight IDs into the persistent JSON EnrichmentQueue. Selected flights receive higher queue priority. Queue TTL/dedupe prevents repeated FlightDetails requests on every LiveFeed update.
+- `FlightDetailsEnrichmentService` runs as a separate ApplicationCore worker and uses independent request execution/TTL, while sharing the global rate limiter.
+- `ApplicationCore` starts/stops both workers, waits for in-flight operations and closes ArchiveWriter/transport only after workers stop.
+- GUI startup creates runtime automatically when HAR path and at least one enabled/valid area are configured; otherwise it opens in configuration mode.
+
+## Online map provider checkpoint
+
+- OpenStreetMap Standard is the provisional default, not a permanent provider lock-in. Settings support a custom HTTPS `{z}/{x}/{y}` tile URL and attribution.
+- The implementation uses Leaflet attribution, a stable application User-Agent and browser HTTP cache. It does not prefetch tiles or implement offline bulk download. See the official policy: https://operations.osmfoundation.org/policies/tiles/.

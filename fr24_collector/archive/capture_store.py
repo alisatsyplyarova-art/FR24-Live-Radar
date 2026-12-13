@@ -14,7 +14,7 @@ from .json_store import ArchiveError, atomic_write_json, read_json
 
 
 CAPTURE_REGISTRY_SCHEMA = 1
-_CAPTURE_STATUSES = {"pending", "processed", "failed", "deleted"}
+_CAPTURE_STATUSES = {"pending", "processed", "failed", "deleting", "deleted"}
 
 
 @dataclass(frozen=True)
@@ -184,7 +184,11 @@ class RawCaptureStore:
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
         self.registry = CaptureRegistry(self.directory / "capture_registry.json")
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+
+    @property
+    def maintenance_lock(self) -> threading.RLock:
+        return self._lock
 
     def save(
         self,
@@ -231,17 +235,19 @@ class RawCaptureStore:
         decoder_version: str,
         at: datetime | None = None,
     ) -> CaptureRecord:
-        return self.registry.set_status(
-            record.relative_path,
-            "processed",
-            at=at,
-            decoder_version=decoder_version,
-        )
+        with self._lock:
+            return self.registry.set_status(
+                record.relative_path,
+                "processed",
+                at=at,
+                decoder_version=decoder_version,
+            )
 
     def mark_failed(self, record: CaptureRecord, error: str, *, at: datetime | None = None) -> CaptureRecord:
-        return self.registry.set_status(
-            record.relative_path,
-            "failed",
-            at=at,
-            error=error[:2000],
-        )
+        with self._lock:
+            return self.registry.set_status(
+                record.relative_path,
+                "failed",
+                at=at,
+                error=error[:2000],
+            )

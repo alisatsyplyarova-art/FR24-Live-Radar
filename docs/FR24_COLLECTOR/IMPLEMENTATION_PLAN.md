@@ -44,7 +44,7 @@
 - [x] ordinary + selected feed extraction.
 - [x] ExtraFlightInfo typed parser and ICAO24 validation.
 - [x] LiveFeed → Aircraft/Flight/TrackPoint domain adapter with provenance and identity linking.
-- [ ] FlightDetails typed decoder integration.
+- [x] FlightDetails typed request/response decoder, including full details/trail/position buffer.
 - [x] Corrected TrackPoint source_frame provenance to use gRPC frame index.
 - [x] Decode LiveFeed track/altitude/speed/on_ground fields with signed int32 semantics.
 - [ ] Raw-to-decoded traceability and safe golden fixtures.

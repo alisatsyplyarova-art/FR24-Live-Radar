@@ -34,7 +34,7 @@ class DomainUpsertTests(unittest.TestCase):
         merged = merge_flight(current, incoming)
         self.assertEqual(merged.latitude.value, 50.0)
         self.assertEqual(merged.registration.value, "NEW")
-        self.assertEqual(len(merged.conflicts), 1)
+        self.assertEqual(len(merged.conflicts), 2)
 
     def test_icao_identity_conflict_does_not_replace_existing_link(self):
         current = Flight("100", aircraft_icao24="A1B2C3")

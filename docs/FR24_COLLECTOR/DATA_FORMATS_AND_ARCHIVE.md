@@ -138,7 +138,8 @@ Backpressure: ограничить очередь, отображать её р�
 - optional export retention отдельно.
 
 Очистка:
-- расписание, не на каждом radar refresh;
+- расписание, не на каждом radar refresh; daily automatic cleanup is opt-in and defaults disabled;
+- manual preview/confirm/apply is available from GUI;
 - предварительный расчёт освобождаемого размера;
 - preview списка файлов;
 - подтверждение пользователя;
@@ -148,7 +149,7 @@ Backpressure: ограничить очередь, отображать её р�
 - очистка raw BIN не затрагивает обработанные треки;
 - журналировать все удалённые файлы и причину.
 
-Точные минимальные/максимальные значения пока OPEN.
+Текущий max_size_gb ограничивает суммарный размер Track JSONL, а не весь archive root. Raw captures и backups пока имеют отдельные будущие retention policies.
 
 ## 11. Backup
 

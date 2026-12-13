@@ -77,11 +77,12 @@
 - [x] Track retention preview and configurable cleanup (days/unlimited + size cap; active/protected flights preserved).
 - [x] Backup-first atomic JSONL rewrite to quarantine/retention backup area.
 - [x] Daily maintenance worker; scheduled deletion is explicit opt-in and defaults off; manual preview/confirm/apply available in GUI.
-- [ ] Raw capture and backup retention policies.
+- [x] Separate raw capture retention policy (days/unlimited); only verified processed BIN files are eligible.
+- [ ] Backup retention/pruning policy.
 - [ ] Crash/recovery tests.
 
 ### Phase 6 — GUI shell and Radar
-- [x] PySide6 app shell/navigation (Radar, Flights, Aircraft, History, Analysis, Settings tabs; History/Analysis remain placeholders).
+- [x] PySide6 app shell/navigation (Radar, Flights, Aircraft, History, Analysis, Settings tabs; Analysis remains placeholder).
 - [x] GUI event bridge and ApplicationCore start/stop controls.
 - [x] Online Leaflet map in Qt WebEngine with HTTPS tiles, attribution and local tile cache foundation.
 - [x] Aircraft/flight marker updates, selection bridge and track overlay foundation.
@@ -99,17 +100,19 @@
 - identity conflict UI.
 
 ### Phase 8 — History and Analysis
-- history search;
-- track source separation;
-- playback;
-- exports;
-- analysis dashboards using local archive only.
+- [x] Select Flight by FR24 ID/callsign/flight number and filter track by UTC date/time range.
+- [x] TrackPoint table with timestamp, position, altitude, speed, track, vertical speed and source.
+- [x] Playback at 1x/2x/5x/10x/30x; map follows historical coordinates.
+- [x] CSV, JSON and GeoJSON exports.
+- [ ] Filter by track source (LiveFeed/PositionBuffer/FlightDetails trail) and more advanced history search.
+- [ ] Analysis dashboards using local archive only.
 
 ### Phase 9 — Settings and diagnostics
 - [x] FR24 HAR path selection and radar-area configuration UI with JSON persistence.
 - [x] Map provider/tile URL/attribution/cache/max zoom settings.
 - [x] Track archive retention days/unlimited/max size controls.
-- [x] Manual retention preview and confirmation before track cleanup.
+- [x] Separate raw capture retention days/unlimited controls.
+- [x] Manual combined preview and confirmation before Track JSONL/raw BIN cleanup.
 - [x] Explicit opt-in setting for daily scheduled cleanup (default disabled).
 - [x] Backup create/verify/restore controls in GUI (captures/logs are optional backup categories).
 - [ ] Remaining settings pages (network, enrichment, GUI, logs).
@@ -155,7 +158,7 @@ A module is complete only when:
 - New branch `feature/fr24-collector-architecture` was created from `main`.
 - Architecture docs and development log are present in that branch.
 - Initial domain models, identity rules, lifecycle guards, provenance-aware merge, JSON settings, serializers, file repositories, track deduplication and unit tests have been added.
-- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test run `49095926273` for commit `fa4c0e58229fdfdadeb3596ec70c444cfd68d1d1` succeeded (**163 tests**).
+- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test run `49096668463` for commit `4f815ca20bd165410b6bb0bb88eaecb3a09a1aa4` succeeded (**169 tests**).
 - GitHub Actions unittest workflow is active; run `49090202996` for commit `496fc08da75014a40c4b0b28a0acd30ac456b66c` passed.
 - Existing README describes an older lightweight radar and local collector; this new Collector architecture is a planned evolution/rebuild and does not imply that the old code already implements these designs.
 - Source code has now been added in the new `fr24_collector/` package; legacy root modules remain unchanged.
@@ -225,3 +228,13 @@ See [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for exact files, commits, test stat
 - Snapshot barrier coordinates ArchiveWriter queue and track maintenance lock.
 - Verified CI: run `49095926273`, commit `fa4c0e58229fdfdadeb3596ec70c444cfd68d1d1`, 163 tests passed.
 - Remaining: clean-machine Windows restore verification, backup retention policy, recovery simulation and packaging.
+
+
+## 13. History and raw capture retention checkpoint — 2026-12-13
+
+- History UI supports UTC range, flight selection, track table, map-follow playback (1x–30x) and CSV/JSON/GeoJSON.
+- Raw LiveFeed bodies are preserved as immutable BIN captures with a SHA-256 registry and decode status.
+- Separate raw capture retention days/unlimited policy is implemented; only processed, hash-verified captures can be deleted. Pending/failed/unknown/corrupt captures are preserved.
+- Combined maintenance preview/apply covers track and raw capture cleanup; scheduled cleanup remains opt-in and defaults off.
+- Verified CI: run `49096668463`, commit `4f815ca20bd165410b6bb0bb88eaecb3a09a1aa4`, 169 tests passed.
+- Remaining: Analysis, advanced Flights/Aircraft filters and provenance detail, raw capture size cap, backup pruning, structured logs, Windows UI validation and packaging.

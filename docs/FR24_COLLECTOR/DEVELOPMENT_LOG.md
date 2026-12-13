@@ -190,3 +190,19 @@
 - Добавлены тесты старта/остановки, повторного запуска без закрываемых ресурсов, восстановления после ошибки, timeout и закрытия ресурсов.
 - Проверка: GitHub Actions run `49093532543`, commit `7cd345e3cec3dc55705bf91c8d69808c62bfe696`, success.
 - Ограничение: ApplicationCore принимает уже сконфигурированные сервисы и closeables; создание сервисов из settings/HAR и GUI lifecycle ещё не подключены.
+
+
+## GUI shell, settings and runtime wiring — 2026-12-13
+
+- Создан новый PySide6 GUI shell: вкладки «Радар», «Рейсы», «Самолёты», «История», «Анализ», «Настройки». Старый GUI не переносился.
+- Вкладка «Радар» объединяет таблицу рейсов, Leaflet online map и панель выбранного рейса; предусмотрены выделение маркера/строки и отображение текущих треков.
+- Добавлен MapWidget на Qt WebEngine с локальным cache tiles; карта использует HTTPS tile URL и явную атрибуцию. Провайдер по умолчанию — OpenStreetMap Standard; пользовательский HTTPS tile provider настраиваемый.
+- В настройках GUI добавлены путь к локальному HAR, выбор HAR через диалог, редактирование/добавление/удаление областей радара, интервал, радиус, координаты, приоритет и включение области; конфигурация сохраняется в JSON.
+- Добавлен `services/runtime.py`: загрузка настроек и локального HAR, создание файловых repositories, ArchiveWriter, общего RateLimiter/RetryManager, HTTP/2 transport, LiveFeed scheduler/executor/service, persistent enrichment queue и FlightDetails worker service.
+- GUI при старте пытается создать runtime из сохранённой конфигурации; при ошибке показывает диагностическое сообщение и оставляет интерфейс доступным для исправления настроек. Запуск/остановка ApplicationCore подключены к кнопкам GUI.
+- Обнаружен CI regression: генератор карты сериализовал © как JSON escape `\\u00a9`; браузер отображал знак правильно, но regression test требовал читаемую HTML-строку и literal attribution. Исправлено на JSON serialization с `ensure_ascii=False`, при этом HTML escaping атрибуции сохранён.
+- Исправление: commit `a05270d811bad011a2d3432ff1c7805cfc7e3ea3` (`fix: preserve readable map attribution in generated HTML`).
+- CI run для предшествующего commit `e09762552db83a220eb1344d1c5416606cb6cf6c` завершился failure ровно на `test_default_online_map_uses_https_tiles_and_visible_attribution`; остальные 140 тестов прошли. Новый CI после исправления должен подтвердить результат; до завершения run статус не считать зелёным.
+- Проверки выполняются GitHub Actions; GUI не запускался на Windows в этой сессии, поэтому совместимость Qt WebEngine и фактическая отрисовка карты на целевой машине пока не подтверждены.
+- Секреты HAR, Cookie и Authorization не добавляются в репозиторий. HAR читается локально, заголовки фильтруются allowlist.
+- Текущий функциональный статус: сборщик можно конфигурировать и запускать из GUI; полноценные разделы History/Analysis, retention UI, backup/restore, экспортные экраны и Windows packaging ещё не реализованы.

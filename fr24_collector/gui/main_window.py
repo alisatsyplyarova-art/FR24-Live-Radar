@@ -205,7 +205,14 @@ else:
         def _build_flights_tab(self) -> None:
             tab = QWidget()
             layout = QVBoxLayout(tab)
+            self.flights_search = QLineEdit()
+            self.flights_search.setPlaceholderText(
+                "Поиск FR24 ID / callsign / номер рейса / ICAO24 / регистрация / тип / аэропорт"
+            )
+            self.flights_search.textChanged.connect(self._refresh_flight_views)
+            layout.addWidget(self.flights_search)
             self.flights_table = self._new_flight_table()
+            self.flights_table.setSortingEnabled(True)
             self.flights_table.itemSelectionChanged.connect(self._on_flights_tab_selection)
             layout.addWidget(self.flights_table)
             self.tabs.addTab(tab, "Рейсы")
@@ -213,10 +220,15 @@ else:
         def _build_aircraft_tab(self) -> None:
             tab = QWidget()
             layout = QVBoxLayout(tab)
+            self.aircraft_search = QLineEdit()
+            self.aircraft_search.setPlaceholderText("Поиск ICAO24 / регистрация / тип / FR24 ID")
+            self.aircraft_search.textChanged.connect(self._refresh_aircraft_view)
+            layout.addWidget(self.aircraft_search)
             self.aircraft_table = QTableWidget(0, 4)
             self.aircraft_table.setHorizontalHeaderLabels(["ICAO24", "Регистрация", "Тип", "Рейсов"])
             self.aircraft_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
             self.aircraft_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+            self.aircraft_table.setSortingEnabled(True)
             layout.addWidget(self.aircraft_table)
             self.tabs.addTab(tab, "Самолёты")
 
@@ -1295,8 +1307,19 @@ else:
         def _refresh_flight_views(self) -> None:
             rows = list(self._flights.values())
             rows.sort(key=lambda item: item.get("fr24_id", ""))
+            needle = self.flights_search.text().strip().casefold() if hasattr(self, "flights_search") else ""
+            filtered = [
+                item for item in rows
+                if not needle or needle in " ".join(
+                    str(item.get(key) or "")
+                    for key in (
+                        "fr24_id", "callsign", "flight_number", "icao24",
+                        "registration", "aircraft_type", "origin", "destination",
+                    )
+                ).casefold()
+            ]
             self._fill_flight_table(self.radar_table, rows)
-            self._fill_flight_table(self.flights_table, rows)
+            self._fill_flight_table(self.flights_table, filtered)
             self.map_widget.update_flights([
                 {
                     "fr24_id": item.get("fr24_id"),
@@ -1312,6 +1335,8 @@ else:
 
         def _fill_flight_table(self, table: QTableWidget, rows: list[dict[str, Any]]) -> None:
             selected = self._selected_flight_id
+            sorting = table.isSortingEnabled()
+            table.setSortingEnabled(False)
             table.blockSignals(True)
             table.setRowCount(len(rows))
             selected_row = -1
@@ -1329,9 +1354,14 @@ else:
                     table.setItem(row_index, column, cell)
                 if str(item.get("fr24_id")) == selected:
                     selected_row = row_index
-            if selected_row >= 0:
-                table.selectRow(selected_row)
             table.blockSignals(False)
+            table.setSortingEnabled(sorting)
+            if selected:
+                for row_index in range(table.rowCount()):
+                    cell = table.item(row_index, 0)
+                    if cell is not None and str(cell.data(Qt.ItemDataRole.UserRole)) == selected:
+                        table.selectRow(row_index)
+                        break
 
         def _on_table_selection(self) -> None:
             items = self.radar_table.selectedItems()
@@ -1390,16 +1420,25 @@ else:
 
         def _refresh_aircraft_view(self) -> None:
             rows = sorted(self._aircrafts.items())
-            self.aircraft_table.setRowCount(len(rows))
-            for row, (icao24, item) in enumerate(rows):
+            needle = self.aircraft_search.text().strip().casefold() if hasattr(self, "aircraft_search") else ""
+            filtered = []
+            for icao24, item in rows:
                 values = (
                     icao24,
                     item.get("registration") or "—",
                     item.get("aircraft_type") or "—",
                     ", ".join(item.get("flight_ids", [])) or item.get("fr24_id") or "—",
                 )
+                if needle and needle not in " ".join(map(str, values)).casefold():
+                    continue
+                filtered.append((icao24, values))
+            sorting = self.aircraft_table.isSortingEnabled()
+            self.aircraft_table.setSortingEnabled(False)
+            self.aircraft_table.setRowCount(len(filtered))
+            for row, (icao24, values) in enumerate(filtered):
                 for column, value in enumerate(values):
                     self.aircraft_table.setItem(row, column, QTableWidgetItem(str(value)))
+            self.aircraft_table.setSortingEnabled(sorting)
 
         def _set_runtime_status(self, status: str) -> None:
             self.statusBar().showMessage(f"Состояние: {status}")

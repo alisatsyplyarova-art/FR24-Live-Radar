@@ -255,3 +255,9 @@
 - Добавлены тесты retention, сохранения оригиналов, защиты active flights, лимита размера, повреждённых файлов, ежедневного scheduler и explicit opt-in.
 - GitHub Actions run `49095346686`, commit `cf52ff1f32ea7c0365b630703c78ec296b39193b`: **157 tests passed**, workflow success.
 - Ограничение: лимит размера пока применяется к суммарному размеру Track JSONL, а не ко всему каталогу archive; raw captures и backup retention имеют отдельные будущие политики. Полноценное backup/restore проекта ещё не реализовано.
+
+## Retention integration verification — 2026-12-13
+
+- Automatic daily cleanup is opt-in (`archive.auto_cleanup_enabled=false` by default); the maintenance worker does not delete data unless explicitly enabled. Manual cleanup remains available with preview and confirmation.
+- `CollectorRuntime` exposes `retention_manager` and `maintenance_service`; GUI policy changes are applied live under TrackRepository maintenance lock.
+- Runtime factory passes the configured retention policy and opt-in flag. CI run `49095440901` / commit `ac1cdad945a34835e1aa95f866a044d8b663df9e`: 157 tests passed.

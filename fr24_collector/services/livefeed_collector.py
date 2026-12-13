@@ -28,6 +28,8 @@ class LiveFeedCycleResult:
     event_failures: tuple[str, ...]
     enrichment_queued: int = 0
     enrichment_failures: tuple[str, ...] = ()
+    capture_path: str | None = None
+    capture_error: str | None = None
 
 
 class LiveFeedCollectorService:
@@ -100,6 +102,23 @@ class LiveFeedCollectorService:
             raise
 
         self.scheduler.mark_success(area.area_id, moment)
+        if decoded.capture_error:
+            self.event_bus.publish(DomainEvent(
+                "RawCaptureFailed",
+                entity_id=area.area_id,
+                payload={
+                    "capture_path": decoded.capture_path,
+                    "error": decoded.capture_error,
+                },
+                event_time=moment,
+            ))
+        elif decoded.capture_path:
+            self.event_bus.publish(DomainEvent(
+                "RawCaptureStored",
+                entity_id=area.area_id,
+                payload={"capture_path": decoded.capture_path},
+                event_time=moment,
+            ))
         selected_ids = {
             str(int(feed.field_1))
             for feed in decoded.selected_feeds
@@ -292,6 +311,8 @@ class LiveFeedCollectorService:
                 "archive_failure_count": len(archive_failures),
                 "enrichment_queued": enrichment_queued,
                 "enrichment_failure_count": len(enrichment_failures),
+                "capture_path": decoded.capture_path,
+                "capture_error": decoded.capture_error,
             },
             event_time=moment,
         ))
@@ -305,4 +326,6 @@ class LiveFeedCollectorService:
             event_failures=tuple(event_failures),
             enrichment_queued=enrichment_queued,
             enrichment_failures=tuple(enrichment_failures),
+            capture_path=decoded.capture_path,
+            capture_error=decoded.capture_error,
         )

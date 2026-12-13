@@ -481,7 +481,14 @@ else:
         def _create_backup(self) -> None:
             if self.runtime is None:
                 return
-            manager = self.runtime.backup_manager
+            state = getattr(self.application_core.state, "value", self.application_core.state)
+            if state == "stopping":
+                QMessageBox.warning(self, "Резервная копия", "Дождитесь завершения остановки сборщика.")
+                return
+            if state == "stopped" and not getattr(self.application_core, "can_start", False):
+                manager = self._backup_manager_without_writer()
+            else:
+                manager = self.runtime.backup_manager
             categories = ["settings", "archive"]
             if self.backup_include_captures.isChecked():
                 categories.append("captures")

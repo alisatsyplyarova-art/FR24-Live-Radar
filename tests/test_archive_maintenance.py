@@ -14,16 +14,15 @@ class FakeManager:
         self.calls = []
         self.errors = tuple(errors)
     def preview(self, *, now):
-        return now
-    def apply(self, *, now):
-        self.calls.append(now)
-        preview = RetentionPreview(
+        return RetentionPreview(
             generated_at=now, cutoff=None, total_before_bytes=100,
             total_after_bytes=50, bytes_reclaimable=50, records_removed=1,
             files_to_rewrite=1, protected_flights=0, skipped_files=(),
             warnings=(), over_limit_after_cleanup=False,
         )
-        return RetentionResult(preview, (), self.errors)
+    def apply(self, *, now):
+        self.calls.append(now)
+        return RetentionResult(self.preview(now=now), (), self.errors)
 
 
 class ArchiveMaintenanceServiceTests(unittest.TestCase):

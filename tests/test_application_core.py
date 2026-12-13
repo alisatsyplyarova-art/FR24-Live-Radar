@@ -97,6 +97,27 @@ class ApplicationCoreTests(unittest.TestCase):
         self.assertTrue(app.stop(timeout=1))
         self.assertGreater(service.calls, first_count)
 
+    def test_closeables_are_closed_only_after_workers_stop(self):
+        service = CountingService()
+        class Resource:
+            def __init__(self):
+                self.closed = False
+            def close(self):
+                self.closed = True
+
+        resource = Resource()
+        app = ApplicationCore(
+            livefeed_service=service,
+            closeables=[resource],
+            livefeed_idle_seconds=0.01,
+        )
+        app.start()
+        self.assertTrue(service.called.wait(1))
+        self.assertTrue(app.stop(timeout=1))
+        self.assertTrue(resource.closed)
+        with self.assertRaises(RuntimeError):
+            app.start()
+
     def test_requires_at_least_one_service(self):
         with self.assertRaises(ValueError):
             ApplicationCore()

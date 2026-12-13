@@ -16,7 +16,9 @@ from ..decoder.flight_details import FLIGHT_DETAILS_URL
 
 
 class FlightDetailsRequestError(RuntimeError):
-    pass
+    def __init__(self, message: str, *, retryable: bool = False):
+        self.retryable = retryable
+        super().__init__(message)
 
 
 class FlightDetailsExecutor:
@@ -75,7 +77,8 @@ class FlightDetailsExecutor:
                 )
                 if not decision.retry:
                     raise FlightDetailsRequestError(
-                        f"FlightDetails transport stopped: {decision.reason}"
+                        f"FlightDetails transport stopped: {decision.reason}",
+                        retryable=decision.action == "stop_retries",
                     ) from exc
                 self.sleeper(decision.delay_seconds)
                 attempt += 1
@@ -124,7 +127,8 @@ class FlightDetailsExecutor:
 
             if not decision.retry:
                 raise FlightDetailsRequestError(
-                    f"FlightDetails request stopped: {decision.action} ({decision.reason})"
+                    f"FlightDetails request stopped: {decision.action} ({decision.reason})",
+                    retryable=decision.action == "stop_retries" and response.status_code >= 429,
                 )
             self.sleeper(decision.delay_seconds)
             attempt += 1

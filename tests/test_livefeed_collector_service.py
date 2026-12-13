@@ -128,6 +128,34 @@ class LiveFeedCollectorServiceTests(unittest.TestCase):
             self.assertTrue(any(event.event_type == "FlightUpdated" for event in events))
             self.assertTrue(executor.calls[0]["body"].startswith(bytes([0])))
 
+    def test_corrupt_existing_flight_file_is_not_overwritten(self):
+        ordinary = feed(100, "ABC100", 1_700_000_000_000)
+        decoded = DecodedLiveFeed((), (ordinary,), (), 0, 0)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            flight_dir = root / "flights"
+            flight_dir.mkdir()
+            corrupt = flight_dir / "100.json"
+            original = b"{corrupt-json"
+            corrupt.write_bytes(original)
+            aircraft_repo = AircraftRepository(root)
+            flight_repo = FlightRepository(root)
+            track_repo = TrackRepository(root)
+            writer = ArchiveWriter(aircraft_repo, flight_repo, track_repo)
+            service = LiveFeedCollectorService(
+                template=request_template(), headers={}, scheduler=LiveFeedScheduler([
+                    RadarArea("area-1", "Area 1", 40, 50, 100),
+                ]), executor=FakeExecutor(decoded=decoded),
+                aircraft_repository=aircraft_repo, flight_repository=flight_repo,
+                archive_writer=writer, event_bus=EventBus(), clock=lambda: NOW,
+            )
+            try:
+                result = service.run_once()
+            finally:
+                writer.close()
+            self.assertEqual(corrupt.read_bytes(), original)
+            self.assertTrue(any("Flight 100 read" in item for item in result.archive_failures))
+
     def test_no_due_area_does_not_send_request(self):
         executor = FakeExecutor(decoded=DecodedLiveFeed((), (), (), 0, 0))
         with tempfile.TemporaryDirectory() as directory:

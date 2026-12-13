@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - feature/fr24-collector-architecture
+    paths:
+      - "fr24_collector/**"
+      - "tests/**"
+      - "*.py"
+      - "requirements*.txt"
+      - ".github/workflows/windows-gui.yml"
   workflow_dispatch:
 
 permissions:

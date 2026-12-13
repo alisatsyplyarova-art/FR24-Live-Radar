@@ -25,10 +25,15 @@ except ImportError as exc:  # pragma: no cover - depends on optional desktop ext
 else:
     class _MapBridge(QObject):
         flightSelected = Signal(str)
+        viewChanged = Signal(float, float, int)
 
         @Slot(str)
         def selectFlight(self, fr24_id: str) -> None:
             self.flightSelected.emit(str(fr24_id))
+
+        @Slot(float, float, int)
+        def updateView(self, latitude: float, longitude: float, zoom: int) -> None:
+            self.viewChanged.emit(float(latitude), float(longitude), int(zoom))
 
 
     class MapWidget(QWidget):
@@ -58,6 +63,8 @@ else:
             self._zoom = zoom
             self._max_zoom = max_zoom
             self._pending_flights: list[dict[str, Any]] = []
+            self._pending_track: list[dict[str, Any]] | None = None
+            self._pending_center: tuple[float, float, int] | None = None
             self._profile = QWebEngineProfile("FR24CollectorMap", self)
             if cache_directory is not None:
                 cache_path = Path(cache_directory)
@@ -79,6 +86,7 @@ else:
             self._channel = QWebChannel(self._page)
             self._bridge = _MapBridge(self)
             self._bridge.flightSelected.connect(self.flightSelected.emit)
+            self._bridge.viewChanged.connect(self._on_view_changed)
             self._channel.registerObject("bridge", self._bridge)
             self._page.setWebChannel(self._channel)
 
@@ -105,10 +113,19 @@ else:
             self.mapReady.emit()
             if self._pending_flights:
                 self.update_flights(self._pending_flights)
+            if self._pending_track is not None:
+                self.set_track(self._pending_track)
+            if self._pending_center is not None:
+                self.center_on_coordinates(*self._pending_center)
 
         def _run_js(self, expression: str) -> None:
             if self._ready:
                 self._page.runJavaScript(expression)
+
+        @Slot(float, float, int)
+        def _on_view_changed(self, latitude: float, longitude: float, zoom: int) -> None:
+            self._center = (float(latitude), float(longitude))
+            self._zoom = int(zoom)
 
         def update_flights(self, flights: list[dict[str, Any]]) -> None:
             self._pending_flights = list(flights)
@@ -120,11 +137,30 @@ else:
             self._run_js(f"window.fr24Map.centerOnFlight({identifier}, {int(zoom)});")
 
         def set_track(self, points: list[dict[str, Any]]) -> None:
-            payload = json.dumps(points, ensure_ascii=False, allow_nan=False)
+            self._pending_track = list(points)
+            payload = json.dumps(self._pending_track, ensure_ascii=False, allow_nan=False)
             self._run_js(f"window.fr24Map.setTrack({payload});")
 
         def clear_track(self) -> None:
+            self._pending_track = []
             self._run_js("window.fr24Map.clearTrack();")
+
+        def center_on_coordinates(
+            self,
+            latitude: float,
+            longitude: float,
+            zoom: int = 8,
+        ) -> None:
+            latitude = float(latitude)
+            longitude = float(longitude)
+            if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
+                raise ValueError("Map center is outside geographic bounds")
+            if isinstance(zoom, bool) or not isinstance(zoom, int) or not 1 <= zoom <= self._max_zoom:
+                raise ValueError("Map zoom is outside allowed range")
+            self._pending_center = (latitude, longitude, zoom)
+            self._run_js(
+                f"window.fr24Map.centerOnCoordinates({latitude:.7f}, {longitude:.7f}, {zoom});"
+            )
 
         def set_cache_limit(self, cache_limit_mb: int) -> None:
             if not 32 <= cache_limit_mb <= 4096:

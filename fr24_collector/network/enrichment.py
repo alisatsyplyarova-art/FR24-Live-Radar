@@ -87,11 +87,17 @@ class EnrichmentQueue:
                 status = "pending"
             if status not in {"pending", "success", "not_found", "error"}:
                 raise ValueError(f"Invalid persisted enrichment job state: {status}")
+            created_at = _aware_datetime(raw.get("created_at"))
+            if created_at is None:
+                raise ValueError(f"Missing created_at for persisted enrichment job {identifier}")
+            attempts = int(raw.get("attempts", 0))
+            if attempts < 0:
+                raise ValueError(f"Negative attempt count for persisted enrichment job {identifier}")
             job = EnrichmentJob(
                 fr24_id=identifier,
                 priority=int(raw.get("priority", 0)),
-                created_at=_aware_datetime(raw["created_at"]),
-                attempts=int(raw.get("attempts", 0)),
+                created_at=created_at,
+                attempts=attempts,
                 state=status,
                 next_attempt_at=_aware_datetime(raw.get("next_attempt_at")),
                 last_error=raw.get("last_error"),
@@ -105,7 +111,10 @@ class EnrichmentQueue:
         if len(self._pending) > self.max_pending:
             raise ValueError("Persisted pending jobs exceed configured max_pending")
         for identifier, expiry in state["cache_until"].items():
-            self._cache_until[str(identifier)] = _aware_datetime(expiry)
+            parsed_expiry = _aware_datetime(expiry)
+            if parsed_expiry is None:
+                raise ValueError(f"Missing cache expiry for persisted FR24 ID {identifier}")
+            self._cache_until[str(identifier)] = parsed_expiry
 
     def _snapshot(self) -> dict[str, Any]:
         return {

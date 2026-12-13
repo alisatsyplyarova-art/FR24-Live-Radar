@@ -129,3 +129,13 @@
 - Добавлены тесты восстановления pending/running jobs, TTL и retry schedule, invalid schema и rollback при ошибках сохранения.
 - Проверка: GitHub Actions run `49090920595` для commit `0d60aa7addc459067ffdadabbd19895ce3458e1f` — unit-test step success.
 - Ограничение: очередь рассчитана на один процесс приложения; межпроцессная координация/lease locking не реализованы и не заявляются.
+
+## HAR LiveFeed request builder correction — 2026-12-13
+
+- Сверена реализация с `FR24_Standard_API/main.py`, `fr24lib/live_feed.py` и `test_har_builder.py` из исследовательской ветки `docs/ai-handoff-2026-12-02`.
+- Удалён ошибочный подход с фиксированной длиной HAR template 70 байт и заменой координат по абсолютным offsets.
+- Новый `har_template.py` проверяет gRPC-Web request frame, разбирает protobuf wire fields, обновляет nested `LiveFeedRequest.bounds`, выставляет `field_mask.paths = [flight, reg, route, type]`, сохраняет неизвестные поля и остальные настройки запроса без изменений.
+- HAR loader по-прежнему оставляет только allowlisted headers; Cookie и Authorization не переносятся.
+- Тесты теперь используют protobuf wire fixture переменной длины, проверяют сохранение неизвестных полей/settings, field mask, base64 HAR и frame length.
+- Два промежуточных CI запуска выявили ошибку экранирования zero-byte frame flag и старые fixture expectations; исправлены. Финальная проверка: GitHub Actions run `49091231062`, commit `f1368b96e4a931e0d9aa9c274fcc07e273a9a7b2`, success.
+- Ограничение: HAR body layout проверяется на protobuf wire-level synthetic fixture; реальный пользовательский HAR остаётся локальным секретным артефактом и в Git не добавляется. До первого реального запуска Collector нужно проверить template на локальной копии HAR без сохранения исходного HAR в репозитории.

@@ -365,6 +365,25 @@ else:
             self.retention_apply_button.clicked.connect(self._apply_retention)
             layout.addWidget(self.retention_preview_button)
             layout.addWidget(self.retention_apply_button)
+            self.backup_include_captures = QCheckBox("Включить raw captures")
+            self.backup_include_logs = QCheckBox("Включить журналы")
+            layout.addWidget(self.backup_include_captures)
+            layout.addWidget(self.backup_include_logs)
+            self.backup_create_button = QPushButton("Создать резервную копию")
+            self.backup_verify_button = QPushButton("Проверить последнюю копию")
+            self.backup_restore_button = QPushButton("Восстановить из копии…")
+            for button in (
+                self.backup_create_button,
+                self.backup_verify_button,
+                self.backup_restore_button,
+            ):
+                button.setEnabled(self.runtime is not None)
+            self.backup_create_button.clicked.connect(self._create_backup)
+            self.backup_verify_button.clicked.connect(self._verify_latest_backup)
+            self.backup_restore_button.clicked.connect(self._restore_backup)
+            layout.addWidget(self.backup_create_button)
+            layout.addWidget(self.backup_verify_button)
+            layout.addWidget(self.backup_restore_button)
             self.save_settings_button = QPushButton("Сохранить настройки")
             self.save_settings_button.clicked.connect(self._save_settings)
             layout.addWidget(self.save_settings_button)

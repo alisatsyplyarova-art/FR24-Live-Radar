@@ -35,7 +35,7 @@ class LiveFeedDecoderBridgeTests(unittest.TestCase):
 
     def test_selected_flight_list_is_decoded_and_retained(self):
         response_payload = length_field(3, selected_flight(987654))
-        body = frame(0, response_payload) + frame(0x80, b"grpc-status: 0\\r\\n")
+        body = frame(0, response_payload) + frame(0x80, b"grpc-status: 0\r\n")
         decoded = decode_livefeed_body(body, 42)
         self.assertEqual(len(decoded.selected_feeds), 1)
         self.assertEqual(decoded.selected_feeds[0].field_1, 987654)

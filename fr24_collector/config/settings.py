@@ -33,6 +33,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         "track_retention_unlimited": False,
         "max_size_gb": 20,
         "raw_capture_retention_days": 14,
+        "auto_cleanup_enabled": False,
     },
     "enrichment": {"enabled": True, "max_concurrency": 1},
 }
@@ -138,6 +139,9 @@ def validate_settings(data: dict[str, Any]) -> dict[str, Any]:
         not isinstance(max_size_gb, int) or isinstance(max_size_gb, bool) or max_size_gb < 1
     ):
         raise SettingsError("max_size_gb must be None or a positive integer")
+    auto_cleanup = archive.get("auto_cleanup_enabled", False)
+    if not isinstance(auto_cleanup, bool):
+        raise SettingsError("archive.auto_cleanup_enabled must be boolean")
     protected_ids = archive.get("protected_flight_ids", [])
     if not isinstance(protected_ids, list) or any(
         not isinstance(identifier, str) or not identifier.strip()

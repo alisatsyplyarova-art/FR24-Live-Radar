@@ -88,22 +88,20 @@ class RawCaptureRetentionManager:
         protected = 0
 
         for record in records:
-            if record.status not in {"processed", "deleting"}:
-                if record.status != "deleted":
-                    protected += 1
-                else:
-                    path = self.directory / record.relative_path
-                    if path.exists():
-                        protected += 1
-                        skipped.append(record.relative_path)
-                        warnings.append(f"{record.relative_path}: registry says deleted but file still exists; preserved")
-                continue
             relative = Path(record.relative_path)
             if relative.is_absolute() or ".." in relative.parts or len(relative.parts) != 1:
                 skipped.append(record.relative_path)
                 warnings.append(f"{record.relative_path}: unsafe registry path; preserved")
                 continue
             path = self.directory / relative
+            if record.status not in {"processed", "deleting"}:
+                if record.status != "deleted":
+                    protected += 1
+                elif path.exists():
+                    protected += 1
+                    skipped.append(record.relative_path)
+                    warnings.append(f"{record.relative_path}: registry says deleted but file still exists; preserved")
+                continue
             if not path.exists():
                 if record.status == "deleting":
                     candidates.append(record)

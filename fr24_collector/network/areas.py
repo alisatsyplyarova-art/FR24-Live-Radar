@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+import math
 from typing import Iterable
 
 
@@ -30,6 +31,9 @@ class RadarArea:
     def __post_init__(self) -> None:
         if not self.area_id.strip():
             raise ValueError("area_id must not be empty")
+        numeric_values = (self.latitude, self.longitude, self.radius_km, self.interval_seconds)
+        if any(not math.isfinite(value) for value in numeric_values):
+            raise ValueError("Radar area numeric values must be finite")
         if not (-90 <= self.latitude <= 90):
             raise ValueError("latitude out of range")
         if not (-180 <= self.longitude <= 180):
@@ -92,5 +96,7 @@ class LiveFeedScheduler:
     def mark_failure(self, area_id: str, *, retry_after_seconds: float, at: datetime | None = None) -> None:
         area = self._areas[area_id]
         moment = _utc(at or datetime.now(timezone.utc))
+        if not math.isfinite(retry_after_seconds) or retry_after_seconds < 0:
+            raise ValueError("retry_after_seconds must be finite and non-negative")
         area.consecutive_failures += 1
-        area.next_due_at = moment + timedelta(seconds=max(0.0, retry_after_seconds))
+        area.next_due_at = moment + timedelta(seconds=retry_after_seconds)

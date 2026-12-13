@@ -228,3 +228,16 @@
 - Commit: `a738b8986aaed60ecb61d1b92d82618290bf90c1`.
 - GitHub Actions run `49094711837`: unit-test job завершился success; `145 tests passed`. На момент проверки job success, GitHub run metadata ещё показывал `in_progress`; полное workflow conclusion проверяется отдельно.
 - Следующий этап: добавить проверяемую модель/контроллер настроек GUI, затем реализовать retention preview/cleanup и backup/restore.
+
+## GUI, map and runtime factory — 2026-12-13
+
+- `requirements-gui.txt`: optional PySide6 desktop dependency; `requirements-collector.txt`: HTTP/2 transport dependency.
+- `fr24_collector/gui/map_html.py`: safe Leaflet HTML generator, HTTPS-only tile URL template, validation of attribution/center/zoom, escaped script terminators.
+- `fr24_collector/gui/map_widget.py`: optional QtWebEngine widget, WebChannel flight selection, persistent disk HTTP cache, stable `FR24Collector` User-Agent, no persistent cookies.
+- `fr24_collector/gui/main_window.py`: new window with Radar/Flights/Aircraft/History/Analysis/Settings tabs; split Radar table/map/detail panel; event relay marshals background events to Qt UI thread; table/map selection sync; initial archive load.
+- `fr24_collector/gui/app.py` and `__main__.py`: GUI entrypoint. If HAR/areas are not configured, app opens in configuration mode; after saving, runtime can be created without restarting.
+- Settings UI: HAR file picker, radar area add/update/remove, request interval, minimum global request interval, timeout, OSM/custom tile URL, attribution, map cache/zoom, track retention and max archive size.
+- `fr24_collector/services/runtime.py`: factory wires sanitized HAR → shared HTTP/2 transport/rate limiter/retry → LiveFeed scheduler/executor/service → persistent enrichment queue → FlightDetails executor/service → ArchiveWriter → ApplicationCore. LiveFeed automatically queues flights missing key details.
+- OSM Standard provisional default: visible attribution, stable User-Agent, browser HTTP cache, no prefetch/bulk download. Official policy: https://operations.osmfoundation.org/policies/tiles/. Public tile service is best-effort; custom HTTPS provider is configurable.
+- GUI limitations: History and Analysis are placeholders; advanced filters, detailed provenance/conflict panels, full settings pages and Windows packaging remain pending.
+- CI run `49094672387` for commit `b82b480e962d407e7671e5f9b5e1ce16adda79a4` passed all 145 standard-library tests. PySide6 runtime and visual interaction have not yet been launched on Windows in this session.

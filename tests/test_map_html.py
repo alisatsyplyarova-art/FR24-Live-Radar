@@ -14,6 +14,8 @@ class MapHtmlTests(unittest.TestCase):
         self.assertIn("L.tileLayer", html)
         self.assertIn("updateFlights: function", html)
         self.assertIn("setTrack: function", html)
+        self.assertIn("centerOnCoordinates: function", html)
+        self.assertIn("updateView(center.lat, center.lng, map.getZoom())", html)
 
     def test_custom_provider_url_is_supported(self):
         url = "https://tiles.example.net/{z}/{x}/{y}.png"

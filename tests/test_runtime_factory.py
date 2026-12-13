@@ -85,6 +85,11 @@ class RuntimeFactoryTests(unittest.TestCase):
             self.assertIsNotNone(runtime.application_core.livefeed_service)
             self.assertIsNotNone(runtime.application_core.enrichment_service)
             self.assertIsNotNone(runtime.application_core.maintenance_service)
+            self.assertIsNotNone(runtime.raw_capture_retention_manager)
+            self.assertIs(
+                runtime.raw_capture_retention_manager,
+                runtime.maintenance_service.raw_capture_manager,
+            )
             self.assertFalse(runtime.application_core.maintenance_service.auto_cleanup_enabled)
             self.assertIs(runtime.retention_manager, runtime.application_core.maintenance_service.manager)
             self.assertEqual(runtime.aircraft_repository.directory, runtime.root / "archive" / "aircraft")

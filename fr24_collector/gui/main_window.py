@@ -911,19 +911,23 @@ else:
             self.retention_preview_button.setEnabled(enabled)
             preview = result if mode == "preview" else result.preview
             self._last_retention_preview = preview if mode == "preview" else None
-            self.retention_apply_button.setEnabled(
-                mode == "preview" and preview.files_to_rewrite > 0
+            has_changes = (
+                preview.files_to_rewrite > 0
+                or getattr(preview, "files_to_delete", 0) > 0
             )
+            self.retention_apply_button.setEnabled(mode == "preview" and has_changes)
             message = (
                 f"Размер до: {self._format_bytes(preview.total_before_bytes)}\n"
                 f"Размер после: {self._format_bytes(preview.total_after_bytes)}\n"
                 f"Освободится: {self._format_bytes(preview.bytes_reclaimable)}\n"
-                f"Точек к удалению: {preview.records_removed}\n"
-                f"Файлов к переписыванию: {preview.files_to_rewrite}\n"
-                f"Защищённых самолётов: {preview.protected_flights}"\n            if hasattr(preview, 'raw_captures'):\n                message += f"\\nRaw BIN к удалению: {preview.raw_captures.files_to_delete}"
+                f"Объектов к удалению: {preview.records_removed}\n"
+                f"Файлов треков к переписыванию: {preview.files_to_rewrite}\n"
+                f"Защищённых самолётов: {preview.protected_flights}"
             )
+            if hasattr(preview, "raw_captures"):
+                message += f"\nRaw BIN к удалению: {preview.raw_captures.files_to_delete}"
             if mode == "apply":
-                message += f"\nРезервных копий: {len(result.backup_paths)}"
+                message += f"\nРезервных копий треков: {len(result.backup_paths)}"
                 if result.errors:
                     message += "\nОшибки:\n" + "\n".join(result.errors)
             if preview.warnings:
@@ -933,7 +937,10 @@ else:
                 "Предпросмотр очистки" if mode == "preview" else "Очистка архива завершена",
                 message,
             )
-            self.statusBar().showMessage("Очистка архива завершена" if mode == "apply" else "Предпросмотр готов", 7000)
+            self.statusBar().showMessage(
+                "Очистка архива завершена" if mode == "apply" else "Предпросмотр готов",
+                7000,
+            )
 
         def _retention_failed(self, message: str) -> None:
             self._retention_busy = False

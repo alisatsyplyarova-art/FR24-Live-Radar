@@ -13,9 +13,10 @@ from .map_widget import MapWidget
 try:
     from PySide6.QtCore import QObject, Qt, Signal, Slot
     from PySide6.QtWidgets import (
-        QAbstractItemView, QCheckBox, QComboBox, QFormLayout, QHBoxLayout,
-        QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
-        QSpinBox, QSplitter, QTabWidget, QTableWidget, QTableWidgetItem,
+        QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
+        QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow,
+        QMessageBox, QPushButton, QSpinBox, QSplitter, QTabWidget, QTableWidget,
+        QTableWidgetItem,
         QVBoxLayout, QWidget,
     )
 except ImportError as exc:  # pragma: no cover - optional desktop dependency
@@ -37,6 +38,8 @@ else:
             settings_path: str | Path,
             event_bus: EventBus,
             application_core=None,
+            runtime=None,
+            runtime_factory=None,
             flight_repository=None,
             aircraft_repository=None,
             track_repository=None,
@@ -46,10 +49,12 @@ else:
             self.settings = json.loads(json.dumps(settings))
             self.settings_path = Path(settings_path)
             self.event_bus = event_bus
-            self.application_core = application_core
-            self.flight_repository = flight_repository
-            self.aircraft_repository = aircraft_repository
-            self.track_repository = track_repository
+            self.runtime = runtime
+            self.application_core = runtime.application_core if runtime is not None else application_core
+            self.runtime_factory = runtime_factory
+            self.flight_repository = runtime.flight_repository if runtime is not None else flight_repository
+            self.aircraft_repository = runtime.aircraft_repository if runtime is not None else aircraft_repository
+            self.track_repository = runtime.track_repository if runtime is not None else track_repository
             self._flights: dict[str, dict[str, Any]] = {}
             self._aircrafts: dict[str, dict[str, Any]] = {}
             self._selected_flight_id: str | None = None

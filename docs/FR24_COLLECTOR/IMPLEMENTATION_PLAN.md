@@ -58,9 +58,10 @@
 - [x] In-memory EnrichmentQueue with TTL/priority/concurrency.
 - [x] Wire HAR, area scheduler, transport, decoder, archive and event bus into LiveFeed service/runtime factory.
 - [x] Persistent JSON enrichment queue with pending/running recovery, retry schedule and TTL persistence.
-- [ ] Enrichment worker lifecycle and distributed/multi-process coordination (not currently required for single-process app).
+- [x] Continuous LiveFeed/FlightDetails worker loop, bounded polling/backoff and graceful shutdown via ApplicationCore.
+- [ ] Distributed/multi-process coordination (not required for single-process desktop app).
 - [x] Service tests for LiveFeed cycle, ordinary/selected merge, archive writes and failure paths.
-- [ ] Full runtime integration test from settings/HAR through mocked transport.
+- [x] Runtime integration test from settings/HAR through mocked transport.
 
 ### Phase 5 — Archive
 - [x] Atomic JSON repository and JSONL helpers.
@@ -80,11 +81,14 @@
 - [x] GUI event bridge and ApplicationCore start/stop controls.
 - [x] Online Leaflet map in Qt WebEngine with HTTPS tiles, attribution and local tile cache foundation.
 - [x] Aircraft/flight marker updates, selection bridge and track overlay foundation.
-- [ ] Review OSM tile usage policy/rate limits and finalize provider choice.
+- [x] Review OSM tile usage policy, attribution, cache and no-prefetch restrictions.
+- [x] OpenStreetMap Standard provisional default + custom HTTPS tile provider setting.
+- [ ] Final provider choice after deployment scale/terms are confirmed.
 - [ ] Windows UI/manual checks and GUI interaction tests.
 
 ### Phase 7 — Flights and Aircraft
-- virtualized/model-view table as needed;
+- [x] Basic Flights and Aircraft tables with live event updates and selection.
+- [ ] Virtualized/model-view table as needed;
 - filters/sort/columns;
 - Flight detail/provenance;
 - Aircraft detail/images/linked flights;
@@ -99,7 +103,9 @@
 
 ### Phase 9 — Settings and diagnostics
 - [x] FR24 HAR path selection and radar-area configuration UI with JSON persistence.
-- [ ] Remaining settings pages (network, enrichment, map, archive retention, backups, GUI, logs).
+- [x] Map provider/tile URL/attribution/cache/max zoom settings.
+- [x] Track archive retention days/unlimited/max size controls.
+- [ ] Remaining settings pages (network, enrichment, backups, GUI, logs).
 - [ ] Network/collector diagnostics view.
 - [ ] Archive/backup controls.
 - [ ] Log viewer.
@@ -142,7 +148,7 @@ A module is complete only when:
 - New branch `feature/fr24-collector-architecture` was created from `main`.
 - Architecture docs and development log are present in that branch.
 - Initial domain models, identity rules, lifecycle guards, provenance-aware merge, JSON settings, serializers, file repositories, track deduplication and unit tests have been added.
-- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test step for commit `eabf82b279f3a59ddf76088fe4cc3222e9c2ef73` succeeded.
+- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test step for commit `b82b480e962d407e7671e5f9b5e1ce16adda79a4` succeeded (145 tests).
 - GitHub Actions unittest workflow is active; run `49090202996` for commit `496fc08da75014a40c4b0b28a0acd30ac456b66c` passed.
 - Existing README describes an older lightweight radar and local collector; this new Collector architecture is a planned evolution/rebuild and does not imply that the old code already implements these designs.
 - Source code has now been added in the new `fr24_collector/` package; legacy root modules remain unchanged.
@@ -160,7 +166,8 @@ A module is complete only when:
 | 2026-12-13 | File storage only; no SQL/SQLite/database | APPROVED |
 | 2026-12-13 | Track archive depth configurable in GUI | APPROVED |
 | 2026-12-13 | LiveFeed priority over FlightDetails enrichment | DESIGN DECISION |
-| 2026-12-13 | PySide6 + Qt WebEngine + Leaflet | PROPOSED, provider unresolved |
+| 2026-12-13 | PySide6 + Qt WebEngine + Leaflet | IMPLEMENTED FOUNDATION |
+| 2026-12-13 | OpenStreetMap Standard as provisional default; custom HTTPS tile provider supported | PROVISIONAL; final deployment provider remains configurable |
 
 ## 7. Change log
 

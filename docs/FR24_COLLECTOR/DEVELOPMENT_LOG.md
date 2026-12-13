@@ -72,11 +72,11 @@
 
 ## Network foundation — ограничения
 
-- HTTP/2 transport реализован, но ещё не соединён с HAR template loader и FR24 request orchestration.
+- HTTP/2 transport, HAR template loader и LiveFeed executor реализованы раздельно; end-to-end wiring в scheduler ещё не завершён.
 - RateLimiter пока задаёт общий минимальный интервал, не token-bucket и не динамический budget.
 - Radar area scheduler выбирает due area; геометрическое объединение/разделение зон пока не реализовано.
 - EnrichmentQueue реализована только в памяти; persistent queue, lease recovery и восстановление после restart ещё не реализованы.
-- HTTP response status и gRPC trailer должны проверяться вызывающим orchestration layer; transport сам не объявляет RPC успешным.
+- LiveFeedExecutor проверяет HTTP status и gRPC trailer/status до возврата успешного результата; транспортный слой остаётся низкоуровневым.
 
 ## Текущие ограничения сетевой интеграции
 
@@ -87,10 +87,10 @@
 
 ## Latest branch checkpoint
 
-- Branch HEAD на момент записи: `496fc08da75014a40c4b0b28a0acd30ac456b66c`.
+- Branch HEAD на момент записи: `8e7f92d6fe0df2b4b3c75c3b7161d1672ac64eb5`.
 - `main` HEAD по последней проверке остался `495255c166e1046ed1bcc0ed8a5315ea07519c79`.
 - Новые исходники находятся в `fr24_collector/`, тесты — в `tests/`; legacy root modules не переписывались.
-- GitHub Actions run `49090202996` для commit `496fc08da75014a40c4b0b28a0acd30ac456b66c` завершился успешно: standard-library unit tests passed.
+- GitHub Actions run `49090455430` для commit `8e7f92d6fe0df2b4b3c75c3b7161d1672ac64eb5` завершился успешно: standard-library unit tests passed.
 - Два промежуточных commit с ошибкой IndentationError в `enrichment.py` и последующей неполной правкой не считаются успешными; исправление проверено последующим CI.
 
 ## Enrichment queue hardening — 2026-12-13
@@ -100,3 +100,13 @@
 - TTL проверяются на конечность и неотрицательность.
 - Добавлены регрессионные тесты для stale priority entries, delayed jobs и negative TTL.
 - Проверка: GitHub Actions run `49090202996`, commit `496fc08da75014a40c4b0b28a0acd30ac456b66c`, success.
+
+## Archive crash recovery — 2026-12-13
+
+- Добавлена `recover_jsonl_tail()` в `fr24_collector/archive/json_store.py`.
+- При оборванной последней записи исходный файл сначала копируется в `archive/quarantine` (или переданный quarantine path), копия проверяется по SHA-256; только после этого исправленная версия атомарно заменяет оригинал.
+- Валидная последняя JSON-запись без завершающего newline сохраняется и получает newline; повреждённый неполный хвост удаляется только после backup.
+- Повреждение любой завершённой строки считается middle corruption: восстановление прекращается, оригинал не изменяется.
+- `TrackRepository.append()` автоматически вызывает recovery перед чтением и добавлением точки.
+- Добавлены тесты восстановления torn tail, сохранения оригинала, запрета исправления middle corruption и сквозного восстановления при append.
+- Проверка: GitHub Actions run `49090455430`, commit `8e7f92d6fe0df2b4b3c75c3b7161d1672ac64eb5`, success.

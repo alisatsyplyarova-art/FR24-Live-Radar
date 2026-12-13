@@ -26,6 +26,8 @@ class LiveFeedCycleResult:
     track_points_written: int
     archive_failures: tuple[str, ...]
     event_failures: tuple[str, ...]
+    enrichment_queued: int = 0
+    enrichment_failures: tuple[str, ...] = ()
 
 
 class LiveFeedCollectorService:
@@ -42,6 +44,7 @@ class LiveFeedCollectorService:
         flight_repository: FlightRepository,
         archive_writer: ArchiveWriter,
         event_bus: EventBus,
+        enrichment_queue=None,
         failure_backoff_seconds: float = 10.0,
         clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
         initial_request_index: int = 0,
@@ -56,6 +59,7 @@ class LiveFeedCollectorService:
         self.flight_repository = flight_repository
         self.archive_writer = archive_writer
         self.event_bus = event_bus
+        self.enrichment_queue = enrichment_queue
         self.failure_backoff_seconds = failure_backoff_seconds
         self.clock = clock
         self._request_sequence = itertools.count(initial_request_index)
@@ -162,6 +166,8 @@ class LiveFeedCollectorService:
 
         archive_failures: list[str] = []
         event_failures: list[str] = []
+        enrichment_failures: list[str] = []
+        enrichment_queued = 0
         track_points_written = 0
         for identifier, observation in observations_by_id.items():
             try:
@@ -240,6 +246,33 @@ class LiveFeedCollectorService:
                 ))
                 event_failures.extend(f"AircraftUpdated {aircraft_to_save.icao24}: {error}" for error in event_errors)
 
+            if self.enrichment_queue is not None and flight.status.value != "completed":
+                missing_details = (
+                    flight.aircraft_icao24 is None
+                    or flight.registration is None
+                    or flight.aircraft_type is None
+                    or flight.origin is None
+                    or flight.destination is None
+                )
+                if missing_details:
+                    try:
+                        if self.enrichment_queue.enqueue(
+                            flight.fr24_id,
+                            priority=10 if observation.selected else 0,
+                            now=moment,
+                        ):
+                            enrichment_queued += 1
+                    except Exception as exc:
+                        message = f"Flight {identifier} enrichment queue: {type(exc).__name__}: {exc}"
+                        enrichment_failures.append(message)
+                        event_errors = self.event_bus.publish(DomainEvent(
+                            "EnrichmentQueueFailed",
+                            entity_id=identifier,
+                            payload={"error": message},
+                            event_time=moment,
+                        ))
+                        event_failures.extend(f"EnrichmentQueueFailed {identifier}: {error}" for error in event_errors)
+
             for diagnostic in observation.diagnostics:
                 event_errors = self.event_bus.publish(DomainEvent(
                     "CollectorDiagnostic",
@@ -257,6 +290,8 @@ class LiveFeedCollectorService:
                 "selected_count": sum(1 for item in observations_by_id.values() if item.selected),
                 "track_points_written": track_points_written,
                 "archive_failure_count": len(archive_failures),
+                "enrichment_queued": enrichment_queued,
+                "enrichment_failure_count": len(enrichment_failures),
             },
             event_time=moment,
         ))
@@ -268,4 +303,6 @@ class LiveFeedCollectorService:
             track_points_written=track_points_written,
             archive_failures=tuple(archive_failures),
             event_failures=tuple(event_failures),
+            enrichment_queued=enrichment_queued,
+            enrichment_failures=tuple(enrichment_failures),
         )

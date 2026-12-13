@@ -1,4 +1,7 @@
 import unittest
+from datetime import datetime, timezone
+
+from fr24_collector.archive.capture_store import CaptureRecord
 
 from fr24_collector.network.livefeed_executor import (
     LiveFeedExecutor, LiveFeedRequestError, parse_retry_after,
@@ -30,6 +33,31 @@ def grpc_success():
     return b"\x80" + len(trailer).to_bytes(4, "big") + trailer
 
 
+class FakeCaptureStore:
+    def __init__(self, fail_save=False):
+        self.record = CaptureRecord(
+            relative_path="live_capture.bin",
+            sha256="0" * 64,
+            size_bytes=10,
+            captured_at=datetime.now(timezone.utc),
+            request_index=1,
+        )
+        self.fail_save = fail_save
+        self.processed = []
+        self.failed = []
+
+    def save(self, body, *, request_index):
+        if self.fail_save:
+            raise OSError("capture disk unavailable")
+        return self.record
+
+    def mark_processed(self, record, *, decoder_version):
+        self.processed.append((record, decoder_version))
+
+    def mark_failed(self, record, error):
+        self.failed.append((record, error))
+
+
 class LiveFeedExecutorTests(unittest.TestCase):
     def executor(self, transport, sleeps):
         return LiveFeedExecutor(
@@ -45,6 +73,52 @@ class LiveFeedExecutorTests(unittest.TestCase):
             url="https://example.invalid", body=b"", headers={}, request_index=1,
         )
         self.assertEqual(result.grpc_status, 0)
+
+    def test_success_saves_capture_before_decode_and_marks_processed(self):
+        transport = FakeTransport([response(200, grpc_success())])
+        capture_store = FakeCaptureStore()
+        executor = LiveFeedExecutor(
+            transport,
+            rate_limiter=RateLimiter(0),
+            retry_manager=RetryManager(max_attempts=1, jitter=lambda: 0),
+            capture_store=capture_store,
+        )
+        result = executor.fetch(
+            url="https://example.invalid", body=b"", headers={}, request_index=1,
+        )
+        self.assertEqual(result.capture_path, "live_capture.bin")
+        self.assertIsNone(result.capture_error)
+        self.assertEqual(len(capture_store.processed), 1)
+        self.assertEqual(capture_store.processed[0][1], "fr24-protobuf-bridge/0.1")
+
+    def test_decode_failure_marks_saved_capture_failed(self):
+        transport = FakeTransport([response(200, b"\\x00\\x00\\x00\\x00\\x00")])
+        capture_store = FakeCaptureStore()
+        executor = LiveFeedExecutor(
+            transport,
+            rate_limiter=RateLimiter(0),
+            retry_manager=RetryManager(max_attempts=1, jitter=lambda: 0),
+            capture_store=capture_store,
+        )
+        with self.assertRaises(LiveFeedRequestError):
+            executor.fetch(
+                url="https://example.invalid", body=b"", headers={}, request_index=1,
+            )
+        self.assertEqual(len(capture_store.failed), 1)
+
+    def test_capture_storage_failure_does_not_drop_valid_livefeed(self):
+        transport = FakeTransport([response(200, grpc_success())])
+        executor = LiveFeedExecutor(
+            transport,
+            rate_limiter=RateLimiter(0),
+            retry_manager=RetryManager(max_attempts=1, jitter=lambda: 0),
+            capture_store=FakeCaptureStore(fail_save=True),
+        )
+        result = executor.fetch(
+            url="https://example.invalid", body=b"", headers={}, request_index=1,
+        )
+        self.assertEqual(result.grpc_status, 0)
+        self.assertIn("capture disk unavailable", result.capture_error)
 
     def test_unexpected_programming_error_is_not_retried(self):
         transport = FakeTransport([RuntimeError("bug")])

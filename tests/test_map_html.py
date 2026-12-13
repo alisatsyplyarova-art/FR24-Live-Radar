@@ -1,0 +1,47 @@
+import unittest
+
+from fr24_collector.gui.map_html import (
+    DEFAULT_ATTRIBUTION, DEFAULT_TILE_URL, MapConfigurationError,
+    build_map_html, validate_tile_url,
+)
+
+
+class MapHtmlTests(unittest.TestCase):
+    def test_default_online_map_uses_https_tiles_and_visible_attribution(self):
+        html = build_map_html()
+        self.assertIn(DEFAULT_TILE_URL, html)
+        self.assertIn(DEFAULT_ATTRIBUTION, html)
+        self.assertIn("L.tileLayer", html)
+        self.assertIn("window.fr24Map.updateFlights", html)
+        self.assertIn("window.fr24Map.setTrack", html)
+
+    def test_custom_provider_url_is_supported(self):
+        url = "https://tiles.example.net/{z}/{x}/{y}.png"
+        self.assertEqual(validate_tile_url(url), url)
+        html = build_map_html(tile_url=url, attribution="Example tiles")
+        self.assertIn(url, html)
+        self.assertIn("Example tiles", html)
+
+    def test_http_or_incomplete_tile_url_is_rejected(self):
+        with self.assertRaises(MapConfigurationError):
+            validate_tile_url("http://tiles.example/{z}/{x}/{y}.png")
+        with self.assertRaises(MapConfigurationError):
+            validate_tile_url("https://tiles.example/{z}/{x}.png")
+
+    def test_map_center_zoom_and_attribution_are_validated(self):
+        with self.assertRaises(MapConfigurationError):
+            build_map_html(center=(100, 0))
+        with self.assertRaises(MapConfigurationError):
+            build_map_html(zoom=0)
+        with self.assertRaises(MapConfigurationError):
+            build_map_html(attribution="")
+
+    def test_tile_url_cannot_close_script_element(self):
+        url = "https://tiles.example/{z}/{x}/{y}.png?x=</script><script>alert(1)</script>"
+        html = build_map_html(tile_url=url)
+        self.assertNotIn("</script><script>alert(1)", html)
+        self.assertIn("<\\\\/script>", html)
+
+
+if __name__ == "__main__":
+    unittest.main()

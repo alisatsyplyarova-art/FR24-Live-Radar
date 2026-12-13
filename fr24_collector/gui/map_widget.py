@@ -1,0 +1,122 @@
+"""Optional PySide6/QtWebEngine Leaflet widget with a Qt WebChannel bridge."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from .map_html import build_map_html, DEFAULT_ATTRIBUTION, DEFAULT_TILE_URL
+
+
+try:
+    from PySide6.QtCore import QObject, QUrl, Signal, Slot
+    from PySide6.QtWebChannel import QWebChannel
+    from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
+    from PySide6.QtWebEngineWidgets import QWebEngineView
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
+except ImportError as exc:  # pragma: no cover - depends on optional desktop extra
+    _QT_IMPORT_ERROR = exc
+
+    class MapWidget:  # type: ignore[no-redef]
+        def __init__(self, *args, **kwargs):
+            raise RuntimeError(
+                "FR24 Collector GUI requires PySide6 with QtWebEngine and QtWebChannel"
+            ) from _QT_IMPORT_ERROR
+else:
+    class _MapBridge(QObject):
+        flightSelected = Signal(str)
+
+        @Slot(str)
+        def selectFlight(self, fr24_id: str) -> None:
+            self.flightSelected.emit(str(fr24_id))
+
+
+    class MapWidget(QWidget):
+        flightSelected = Signal(str)
+        mapReady = Signal()
+
+        def __init__(
+            self,
+            *,
+            tile_url: str = DEFAULT_TILE_URL,
+            attribution: str = DEFAULT_ATTRIBUTION,
+            center: tuple[float, float] = (40.0, 50.0),
+            zoom: int = 5,
+            cache_directory: str | Path | None = None,
+            cache_limit_mb: int = 512,
+            user_agent: str = "FR24Collector/0.1.0 (desktop map)",
+            parent=None,
+        ) -> None:
+            super().__init__(parent)
+            if cache_limit_mb < 32:
+                raise ValueError("Map cache limit must be at least 32 MB")
+            self._ready = False
+            self._pending_flights: list[dict[str, Any]] = []
+            self._profile = QWebEngineProfile("FR24CollectorMap", self)
+            if cache_directory is not None:
+                cache_path = Path(cache_directory)
+                cache_path.mkdir(parents=True, exist_ok=True)
+                self._profile.setPersistentStoragePath(str(cache_path / "storage"))
+                self._profile.setCachePath(str(cache_path / "http-cache"))
+            self._profile.setHttpCacheType(QWebEngineProfile.HttpCacheType.DiskHttpCache)
+            self._profile.setHttpCacheMaximumSize(cache_limit_mb * 1024 * 1024)
+            self._profile.setHttpUserAgent(user_agent)
+
+            self._page = QWebEnginePage(self._profile, self)
+            self._page.settings().setAttribute(
+                self._page.settings().WebAttribute.LocalContentCanAccessRemoteUrls,
+                True,
+            )
+            self._channel = QWebChannel(self._page)
+            self._bridge = _MapBridge(self)
+            self._bridge.flightSelected.connect(self.flightSelected.emit)
+            self._channel.registerObject("bridge", self._bridge)
+            self._page.setWebChannel(self._channel)
+
+            self.view = QWebEngineView(self)
+            self.view.setPage(self._page)
+            layout = QVBoxLayout(self)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.addWidget(self.view)
+            self.view.loadFinished.connect(self._on_load_finished)
+            self.view.setHtml(
+                build_map_html(
+                    tile_url=tile_url,
+                    attribution=attribution,
+                    center=center,
+                    zoom=zoom,
+                ),
+                QUrl("https://fr24-collector.local/"),
+            )
+
+        def _on_load_finished(self, ok: bool) -> None:
+            self._ready = bool(ok)
+            if not ok:
+                return
+            self.mapReady.emit()
+            if self._pending_flights:
+                self.update_flights(self._pending_flights)
+
+        def _run_js(self, expression: str) -> None:
+            if self._ready:
+                self._page.runJavaScript(expression)
+
+        def update_flights(self, flights: list[dict[str, Any]]) -> None:
+            self._pending_flights = list(flights)
+            payload = json.dumps(self._pending_flights, ensure_ascii=False, allow_nan=False)
+            self._run_js(f"window.fr24Map.updateFlights({payload});")
+
+        def center_on_flight(self, fr24_id: str, zoom: int = 8) -> None:
+            identifier = json.dumps(str(fr24_id))
+            self._run_js(f"window.fr24Map.centerOnFlight({identifier}, {int(zoom)});")
+
+        def set_track(self, points: list[dict[str, Any]]) -> None:
+            payload = json.dumps(points, ensure_ascii=False, allow_nan=False)
+            self._run_js(f"window.fr24Map.setTrack({payload});")
+
+        def clear_track(self) -> None:
+            self._run_js("window.fr24Map.clearTrack();")
+
+        def remove_flight(self, fr24_id: str) -> None:
+            identifier = json.dumps(str(fr24_id))
+            self._run_js(f"window.fr24Map.removeFlight({identifier});")

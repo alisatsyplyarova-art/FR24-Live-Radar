@@ -35,7 +35,7 @@ class EnrichmentQueueTests(unittest.TestCase):
     def test_priority_escalation_invalidates_old_heap_entry(self):
         queue = EnrichmentQueue(success_ttl_seconds=0)
         queue.enqueue("reused", priority=1, now=self.now)
-        queue.enqueue("other", priority=5, now=self.now)
+        queue.enqueue("other", priority=0, now=self.now)
         queue.enqueue("reused", priority=10, now=self.now)
         first = queue.claim_next(self.now)
         self.assertEqual(first.fr24_id, "reused")

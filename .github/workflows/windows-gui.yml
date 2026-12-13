@@ -1,0 +1,54 @@
+name: Windows GUI build and smoke test
+
+on:
+  push:
+    branches:
+      - feature/fr24-collector-architecture
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-gui:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: "x64"
+
+      - name: Install application dependencies
+        shell: pwsh
+        run: python -m pip install --upgrade pip; python -m pip install -r requirements-collector.txt -r requirements-gui.txt pyinstaller
+
+      - name: Run unit tests
+        shell: pwsh
+        run: python -m unittest discover -v
+
+      - name: Build one-file Windows GUI executable
+        shell: pwsh
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name FR24Collector --collect-all PySide6 --collect-all shiboken6 --hidden-import PySide6.QtWebEngineCore --hidden-import PySide6.QtWebEngineWidgets --hidden-import PySide6.QtWebChannel fr24_collector/gui/__main__.py
+
+      - name: Smoke test packaged GUI
+        shell: pwsh
+        env:
+          QTWEBENGINE_DISABLE_SANDBOX: "1"
+          QTWEBENGINE_CHROMIUM_FLAGS: "--disable-gpu"
+        run: |
+          $settings = Join-Path $env:RUNNER_TEMP "fr24collector-smoke\settings.json"
+          & .\dist\FR24Collector.exe --smoke-test-seconds 6 --settings $settings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FR24Collector-Windows-x64
+          path: dist/FR24Collector.exe
+          if-no-files-found: error
+          retention-days: 7

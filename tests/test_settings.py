@@ -23,6 +23,15 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(load_settings(path), DEFAULT_SETTINGS)
             self.assertFalse(list(path.parent.glob("*.tmp")))
 
+    def test_scheduled_archive_cleanup_defaults_to_disabled(self):
+        self.assertFalse(DEFAULT_SETTINGS["archive"]["auto_cleanup_enabled"])
+        data = json.loads(json.dumps(DEFAULT_SETTINGS))
+        data["archive"]["auto_cleanup_enabled"] = True
+        self.assertTrue(validate_settings(data)["archive"]["auto_cleanup_enabled"])
+        data["archive"]["auto_cleanup_enabled"] = "yes"
+        with self.assertRaises(SettingsError):
+            validate_settings(data)
+
     def test_secrets_are_rejected(self):
         data = json.loads(json.dumps(DEFAULT_SETTINGS))
         data["fr24"]["cookie"] = "must-not-be-stored"

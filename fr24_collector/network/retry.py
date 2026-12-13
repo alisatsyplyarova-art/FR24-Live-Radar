@@ -46,6 +46,8 @@ class RetryManager:
         if http_status in (401, 403):
             return RetryDecision(False, 0.0, "pause_and_notify", f"HTTP {http_status}")
         if http_status == 429:
+            if attempt >= self.max_attempts:
+                return RetryDecision(False, 0.0, "stop_retries", "Retry limit reached: HTTP 429")
             delay = retry_after_seconds if retry_after_seconds is not None else self._backoff(attempt)
             return RetryDecision(True, min(self.cap, max(0.0, float(delay))), "rate_limited", "HTTP 429")
         if grpc_status not in (None, 0):

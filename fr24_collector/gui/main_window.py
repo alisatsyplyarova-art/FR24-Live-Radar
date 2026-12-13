@@ -393,7 +393,20 @@ else:
             self._radar_areas.pop(row)
             self._refresh_radar_area_table()
 
+        def _attach_runtime(self, runtime) -> None:
+            self.runtime = runtime
+            self.application_core = runtime.application_core
+            self.flight_repository = runtime.flight_repository
+            self.aircraft_repository = runtime.aircraft_repository
+            self.track_repository = runtime.track_repository
+            self.start_button.setEnabled(True)
+            self.stop_button.setEnabled(False)
+            self._load_initial_archive()
+            self._set_runtime_status("Runtime сконфигурирован; сбор остановлен")
+
         def _save_settings(self) -> None:
+            previous_fr24 = self.settings.get("fr24", {})
+            previous_radar = self.settings.get("radar", {})
             updated = json.loads(json.dumps(self.settings))
             map_settings = updated.setdefault("map", {})
             map_settings.update({
@@ -403,6 +416,14 @@ else:
                 "tile_cache_limit_mb": self.tile_cache.value(),
                 "max_zoom": self.max_zoom.value(),
             })
+            fr24 = updated.setdefault("fr24", {})
+            fr24.update({
+                "har_path": self.har_path.text().strip(),
+                "livefeed_interval_seconds": self.request_interval.value(),
+                "min_request_interval_seconds": self.min_request_interval.value(),
+                "timeout_seconds": self.request_timeout.value(),
+            })
+            updated.setdefault("radar", {})["areas"] = list(self._radar_areas)
             archive = updated.setdefault("archive", {})
             archive.update({
                 "track_retention_days": self.retention_days.value(),
@@ -421,7 +442,29 @@ else:
             except Exception as exc:
                 QMessageBox.warning(self, "Ошибка настроек", str(exc))
                 return
-            self.statusBar().showMessage("Настройки сохранены", 5000)
+
+            runtime_changed = (
+                previous_fr24.get("har_path") != fr24.get("har_path")
+                or previous_radar.get("areas", []) != updated["radar"]["areas"]
+                or previous_fr24.get("timeout_seconds") != fr24.get("timeout_seconds")
+            )
+            if self.application_core is None and self.runtime_factory is not None:
+                if fr24.get("har_path") and updated["radar"]["areas"]:
+                    try:
+                        runtime = self.runtime_factory(
+                            self.settings_path,
+                            event_bus=self.event_bus,
+                        )
+                        self._attach_runtime(runtime)
+                    except Exception as exc:
+                        self._set_runtime_status(f"Настройки сохранены; runtime не запущен: {exc}")
+            elif self.application_core is not None and runtime_changed:
+                self.statusBar().showMessage(
+                    "Настройки FR24 сохранены. Перезапустите приложение, чтобы применить их к сборщику.",
+                    10000,
+                )
+            else:
+                self.statusBar().showMessage("Настройки сохранены", 5000)
 
         def _start_collection(self) -> None:
             if self.application_core is None:

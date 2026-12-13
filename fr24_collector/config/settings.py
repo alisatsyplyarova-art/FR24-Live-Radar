@@ -130,6 +130,28 @@ def validate_settings(data: dict[str, Any]) -> dict[str, Any]:
     retention = archive.get("track_retention_days", 90)
     if not isinstance(retention, int) or isinstance(retention, bool) or retention < 1:
         raise SettingsError("track_retention_days must be a positive integer")
+    unlimited = archive.get("track_retention_unlimited", False)
+    if not isinstance(unlimited, bool):
+        raise SettingsError("track_retention_unlimited must be boolean")
+    max_size_gb = archive.get("max_size_gb", 20)
+    if max_size_gb is not None and (
+        not isinstance(max_size_gb, int) or isinstance(max_size_gb, bool) or max_size_gb < 1
+    ):
+        raise SettingsError("max_size_gb must be None or a positive integer")
+    protected_ids = archive.get("protected_flight_ids", [])
+    if not isinstance(protected_ids, list) or any(
+        not isinstance(identifier, str) or not identifier.strip()
+        for identifier in protected_ids
+    ):
+        raise SettingsError("protected_flight_ids must be a list of non-empty FR24 ID strings")
+    enrichment = data.get("enrichment", {})
+    if not isinstance(enrichment, dict):
+        raise SettingsError("enrichment settings must be an object")
+    if not isinstance(enrichment.get("enabled", True), bool):
+        raise SettingsError("enrichment.enabled must be boolean")
+    concurrency = enrichment.get("max_concurrency", 1)
+    if not isinstance(concurrency, int) or isinstance(concurrency, bool) or not 1 <= concurrency <= 8:
+        raise SettingsError("enrichment.max_concurrency must be between 1 and 8")
     return data
 
 

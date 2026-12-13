@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import heapq
 import itertools
+import math
 import threading
 
 
@@ -35,12 +36,15 @@ class EnrichmentQueue:
     ) -> None:
         if max_pending < 1 or max_concurrency < 1:
             raise ValueError("Queue and concurrency limits must be positive")
+        ttls = (success_ttl_seconds, not_found_ttl_seconds, error_ttl_seconds)
+        if any(not math.isfinite(value) or value < 0 for value in ttls):
+            raise ValueError("Enrichment TTL values must be finite and non-negative")
         self.max_pending = max_pending
         self.max_concurrency = max_concurrency
         self.success_ttl = success_ttl_seconds
         self.not_found_ttl = not_found_ttl_seconds
         self.error_ttl = error_ttl_seconds
-        self._pending: list[tuple[int, int, str]] = []
+        self._pending: list[tuple[int, int, str, int]] = []
         self._jobs: dict[str, EnrichmentJob] = {}
         self._cache_until: dict[str, datetime] = {}
         self._running: set[str] = set()
@@ -55,6 +59,7 @@ class EnrichmentQueue:
         if moment.tzinfo is None or moment.utcoffset() is None:
             raise ValueError("now must be timezone-aware")
         moment = moment.astimezone(timezone.utc)
+        priority = int(priority)
         with self._lock:
             expiry = self._cache_until.get(identifier)
             if expiry and expiry > moment:
@@ -63,14 +68,14 @@ class EnrichmentQueue:
             if existing and existing.state in {"pending", "running"}:
                 if priority > existing.priority and existing.state == "pending":
                     existing.priority = priority
-                    heapq.heappush(self._pending, (-priority, next(self._sequence), identifier))
+                    heapq.heappush(self._pending, (-priority, next(self._sequence), identifier, priority))
                 return False
             pending_count = sum(1 for item in self._jobs.values() if item.state == "pending")
             if pending_count >= self.max_pending:
                 raise OverflowError("FlightDetails enrichment queue is full")
-            job = EnrichmentJob(identifier, int(priority), moment, next_attempt_at=moment)
+            job = EnrichmentJob(identifier, priority, moment, next_attempt_at=moment)
             self._jobs[identifier] = job
-            heapq.heappush(self._pending, (-job.priority, next(self._sequence), identifier))
+            heapq.heappush(self._pending, (-job.priority, next(self._sequence), identifier, job.priority))
             return True
 
     def claim_next(self, now: datetime | None = None) -> EnrichmentJob | None:
@@ -81,14 +86,27 @@ class EnrichmentQueue:
         with self._lock:
             if len(self._running) >= self.max_concurrency:
                 return None
+            deferred: list[tuple[int, int, str, int]] = []
+            selected = None
             while self._pending:
-                _, _, identifier = heapq.heappop(self._pending)
+                entry = heapq.heappop(self._pending)
+                _, _, identifier, queued_priority = entry
                 job = self._jobs.get(identifier)
-                if job is None or job.state != "pending":
+                if job is None or job.state != "pending" or queued_priority != job.priority:
                     continue
                 if job.next_attempt_at and job.next_attempt_at > moment:
-                    heapq.heappush(self._pending, (-job.priority, next(self._sequence), identifier))
-                    return None
+                    deferred.append(entry)
+                    continue
+                selected = job
+                break
+            for entry in deferred:
+                heapq.heappush(self._pending, entry)
+            if selected is not None:
+                selected.state = "running"
+                selected.attempts += 1
+                self._running.add(selected.fr24_id)
+                return selected
+            return None
                 job.state = "running"
                 job.attempts += 1
                 self._running.add(identifier)
@@ -103,7 +121,7 @@ class EnrichmentQueue:
             raise ValueError("now must be timezone-aware")
         moment = moment.astimezone(timezone.utc)
         with self._lock:
-            identifier = str(fr24_id)
+            identifier = str(fr24_id).strip()
             job = self._jobs.get(identifier)
             if job is None or job.state != "running":
                 raise KeyError(f"No running enrichment job for {identifier}")

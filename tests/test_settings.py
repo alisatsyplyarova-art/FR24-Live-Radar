@@ -35,6 +35,27 @@ class SettingsTests(unittest.TestCase):
         with self.assertRaises(SettingsError):
             validate_settings(data)
 
+    def test_map_defaults_select_online_osm_provider(self):
+        self.assertEqual(DEFAULT_SETTINGS["map"]["provider"], "openstreetmap")
+        self.assertTrue(DEFAULT_SETTINGS["map"]["tile_url"].startswith("https://"))
+
+    def test_invalid_map_url_or_attribution_is_rejected(self):
+        data = json.loads(json.dumps(DEFAULT_SETTINGS))
+        data["map"]["tile_url"] = "http://tiles.example/{z}/{x}/{y}.png"
+        with self.assertRaises(SettingsError):
+            validate_settings(data)
+        data = json.loads(json.dumps(DEFAULT_SETTINGS))
+        data["map"]["attribution"] = ""
+        with self.assertRaises(SettingsError):
+            validate_settings(data)
+
+    def test_custom_online_map_provider_is_supported(self):
+        data = json.loads(json.dumps(DEFAULT_SETTINGS))
+        data["map"]["provider"] = "custom"
+        data["map"]["tile_url"] = "https://tiles.example/{z}/{x}/{y}.png"
+        data["map"]["attribution"] = "Example map data"
+        self.assertEqual(validate_settings(data)["map"]["provider"], "custom")
+
     def test_unknown_schema_is_rejected(self):
         data = json.loads(json.dumps(DEFAULT_SETTINGS))
         data["schema_version"] = 999

@@ -845,6 +845,13 @@ else:
             self.statusBar().showMessage(f"Состояние: {status}")
 
         def closeEvent(self, event) -> None:
+            if self._retention_busy:
+                QMessageBox.warning(
+                    self, "Обслуживание архива",
+                    "Дождитесь завершения предпросмотра или очистки архива.",
+                )
+                event.ignore()
+                return
             self._unsubscribe()
             if self.application_core is not None:
                 if not self.application_core.stop(timeout=10):

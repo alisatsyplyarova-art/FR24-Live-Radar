@@ -168,3 +168,9 @@ network log fields:
 - starvation приоритетных зон;
 - LiveFeed при занятой enrichment queue;
 - рестарт с незавершёнными заданиями.
+
+## Implemented service wiring (2026-12-13)
+
+`LiveFeedCollectorService.run_once()` now connects `LiveFeedScheduler` → protobuf-aware HAR request builder → `LiveFeedExecutor` → gRPC-Web/Protobuf decoder → domain adapter/upsert → `ArchiveWriter` → `EventBus`. Ordinary and selected feed variants are merged by FR24 ID; track samples are unioned without discarding unique points. Network failures and archive failures are reported separately. The service is single-cycle only; the continuous application loop and GUI lifecycle remain pending.
+
+FlightDetails has its own `FlightDetailsExecutor` and typed response decoder. It shares the RateLimiter and RetryManager policy but remains separately scheduled through the persistent EnrichmentQueue; its worker lifecycle is pending.

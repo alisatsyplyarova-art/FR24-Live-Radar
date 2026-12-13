@@ -47,6 +47,7 @@ class CollectorRuntime:
     backup_manager: BackupManager
     capture_store: RawCaptureStore
     raw_capture_retention_manager: RawCaptureRetentionManager
+    raw_capture_retention_manager: RawCaptureRetentionManager
 
 
 def create_runtime(
@@ -161,7 +162,6 @@ def create_runtime(
             rate_limiter=rate_limiter,
             retry_manager=retry_manager,
             capture_store=capture_store,
-            raw_capture_retention_manager=raw_capture_retention_manager,
         )
         enrichment_service = None
         queue = None
@@ -219,6 +219,7 @@ def create_runtime(
             maintenance_service=maintenance_service,
             backup_manager=backup_manager,
             capture_store=capture_store,
+            raw_capture_retention_manager=raw_capture_retention_manager,
         )
     except Exception:
         if writer is not None:

@@ -65,7 +65,7 @@ def build_flight_details_request(
     identifier = _validate_flight_id(flight_id)
     if not isinstance(verbose, bool):
         raise FlightDetailsError("verbose must be a boolean")
-    if isinstance(restriction_mode, bool) or restriction_mode not in (0, 1, 2):
+    if isinstance(restriction_mode, bool) or not isinstance(restriction_mode, int) or restriction_mode not in (0, 1, 2):
         raise FlightDetailsError("restriction_mode must be 0, 1 or 2")
     protobuf = (
         b"\x0d" + struct.pack("<I", identifier)
@@ -213,12 +213,25 @@ def _parse_flight_info(fields) -> dict[str, Any]:
         value = _last_float(fields, number)
         if value is not None:
             result[name] = value
-    result["ems_info"] = _parse_progress(_nested(fields, 13))
+    ems_names = {
+        1: "qnh", 2: "amcp", 3: "afms", 4: "oat", 5: "ias",
+        6: "tas", 7: "mach", 8: "agps", 9: "agpsdiff",
+        10: "apflags", 11: "wind_dir", 12: "wind_speed", 13: "rs",
+    }
+    ems_fields = _nested(fields, 13)
+    result["ems_info"] = {
+        name: value for number, name in ems_names.items()
+        if (value := _last_varint(ems_fields, number, signed=True)) is not None
+    }
+    availability_fields = _nested(fields, 12)
+    result["ems_availability"] = {
+        name: bool(value) for number, name in ems_names.items()
+        if (value := _last_varint(availability_fields, number)) is not None
+    }
     return result
 
 
-def _parse_fix(data: bytes) -> dict[str, Any]:
-    fields = _fields(data)
+def _parse_fix_fields(fields) -> dict[str, Any]:
     coordinate = _nested(fields, 3)
     point = _nested(coordinate, 2)
     return {
@@ -230,10 +243,14 @@ def _parse_fix(data: bytes) -> dict[str, Any]:
     }
 
 
+def _parse_fix(data: bytes) -> dict[str, Any]:
+    return _parse_fix_fields(_fields(data))
+
+
 def _parse_alt_arrival(data: bytes) -> dict[str, Any]:
     fields = _fields(data)
     arrival = _nested(fields, 1)
-    result = _parse_fix(b"".join(item.raw_bytes for values in arrival.values() for item in values)) if arrival else {}
+    result = _parse_fix_fields(arrival) if arrival else {}
     length = _last_float(fields, 2)
     if length is not None:
         result["length"] = length
@@ -246,7 +263,8 @@ def _parse_flight_plan(fields) -> dict[str, Any]:
         "destination": _last_string(fields, 2),
         "flight_plan_icao": _last_string(fields, 3),
         "length": _last_float(fields, 4, double=True),
-        "alternate_1": _parse_alt_arrival(item.raw_value)
+        "alternate_1": tuple(
+            _parse_alt_arrival(item.raw_value)
             for item in fields.get(5, []) if item.wire_type == WT_LEN
         ),
         "alternate_2": tuple(

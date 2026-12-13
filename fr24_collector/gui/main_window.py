@@ -67,12 +67,33 @@ else:
             self._build_placeholder_tab("История", "Архив треков и воспроизведение будут подключены следующим этапом.")
             self._build_placeholder_tab("Анализ", "Статистика и аналитические инструменты будут подключены следующим этапом.")
             self._build_settings_tab()
+            self._load_initial_archive()
             self.statusBar().showMessage("Сборщик остановлен")
             if self.application_core is None:
                 self._set_runtime_status("Сетевой runtime ещё не сконфигурирован")
             else:
                 self.start_button.setEnabled(True)
                 self.stop_button.setEnabled(False)
+
+        def _load_initial_archive(self) -> None:
+            if self.flight_repository is not None:
+                try:
+                    for flight in self.flight_repository.list_all():
+                        self._flights[flight.fr24_id] = self._flight_payload(flight)
+                    self._refresh_flight_views()
+                except Exception as exc:
+                    self.statusBar().showMessage(f"Ошибка чтения архива рейсов: {exc}")
+            if self.aircraft_repository is not None:
+                try:
+                    for aircraft in self.aircraft_repository.list_all():
+                        self._aircrafts[aircraft.icao24] = {
+                            "registration": aircraft.registration.value if aircraft.registration else None,
+                            "aircraft_type": aircraft.aircraft_type.value if aircraft.aircraft_type else None,
+                            "flight_ids": sorted(aircraft.flight_ids),
+                        }
+                    self._refresh_aircraft_view()
+                except Exception as exc:
+                    self.statusBar().showMessage(f"Ошибка чтения архива самолётов: {exc}")
 
         def _build_radar_tab(self) -> None:
             tab = QWidget()

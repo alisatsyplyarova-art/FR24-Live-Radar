@@ -11,7 +11,7 @@ from .map_html import build_map_html, DEFAULT_ATTRIBUTION, DEFAULT_TILE_URL
 try:
     from PySide6.QtCore import QObject, QUrl, Signal, Slot
     from PySide6.QtWebChannel import QWebChannel
-    from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
+    from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineSettings
     from PySide6.QtWebEngineWidgets import QWebEngineView
     from PySide6.QtWidgets import QVBoxLayout, QWidget
 except ImportError as exc:  # pragma: no cover - depends on optional desktop extra
@@ -64,7 +64,7 @@ else:
 
             self._page = QWebEnginePage(self._profile, self)
             self._page.settings().setAttribute(
-                self._page.settings().WebAttribute.LocalContentCanAccessRemoteUrls,
+                QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls,
                 True,
             )
             self._channel = QWebChannel(self._page)

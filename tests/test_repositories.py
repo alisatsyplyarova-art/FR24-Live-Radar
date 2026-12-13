@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from fr24_collector.archive.repositories import AircraftRepository, FlightRepository, TrackRepository
-from fr24_collector.core.models import AcquisitionSource, Aircraft, Flight, TrackPoint
+from fr24_collector.core.models import AcquisitionSource, Aircraft, Confidence, FieldValue, Flight, TrackPoint
 
 
 class RepositoryTests(unittest.TestCase):
@@ -12,12 +12,22 @@ class RepositoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             aircraft_repo = AircraftRepository(directory)
             flight_repo = FlightRepository(directory)
-            aircraft = Aircraft("a1b2c3", flight_ids={"100"})
-            flight = Flight("100", aircraft_icao24="A1B2C3")
+            observed = datetime.now(timezone.utc)
+            identity = FieldValue(
+                "A1B2C3", source=AcquisitionSource.EXTRA_FLIGHT_INFO,
+                confidence=Confidence.VERIFIED, observed_at=observed,
+                updated_at=observed, raw_value=0xA1B2C3,
+            )
+            aircraft = Aircraft("a1b2c3", flight_ids={"100"}, icao24_metadata=identity)
+            flight = Flight("100", aircraft_icao24="A1B2C3", aircraft_icao24_metadata=identity)
             aircraft_repo.save(aircraft)
             flight_repo.save(flight)
-            self.assertEqual(aircraft_repo.get("a1b2c3").flight_ids, {"100"})
-            self.assertEqual(flight_repo.get("100").aircraft_icao24, "A1B2C3")
+            loaded_aircraft = aircraft_repo.get("a1b2c3")
+            loaded_flight = flight_repo.get("100")
+            self.assertEqual(loaded_aircraft.flight_ids, {"100"})
+            self.assertEqual(loaded_flight.aircraft_icao24, "A1B2C3")
+            self.assertEqual(loaded_aircraft.icao24_metadata.confidence, Confidence.VERIFIED)
+            self.assertEqual(loaded_flight.aircraft_icao24_metadata.raw_value, 0xA1B2C3)
 
     def test_track_deduplicates_identical_timestamp_and_position(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -33,6 +33,17 @@ class AreaSchedulerTests(unittest.TestCase):
         self.assertIsNone(scheduler.next_due(self.now + timedelta(seconds=29)))
         self.assertIsNotNone(scheduler.next_due(self.now + timedelta(seconds=30)))
 
+    def test_non_finite_area_values_are_rejected(self):
+        with self.assertRaises(ValueError):
+            RadarArea("nan", "nan", float("nan"), 0, 100)
+        with self.assertRaises(ValueError):
+            RadarArea("inf", "inf", 0, 0, 100, interval_seconds=float("inf"))
+
+    def test_non_finite_retry_delay_is_rejected(self):
+        scheduler = LiveFeedScheduler([self.area("one")])
+        with self.assertRaises(ValueError):
+            scheduler.mark_failure("one", retry_after_seconds=float("nan"), at=self.now)
+
     def test_invalid_area_is_rejected(self):
         with self.assertRaises(ValueError):
             RadarArea("bad", "bad", 91, 0, 100)

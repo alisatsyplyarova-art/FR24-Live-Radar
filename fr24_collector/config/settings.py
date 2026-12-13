@@ -32,7 +32,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         "track_retention_days": 90,
         "track_retention_unlimited": False,
         "max_size_gb": 20,
-        "raw_capture_retention_days": 14,
+        "raw_capture_retention_days": 14,\n        "raw_capture_retention_unlimited": False,
         "auto_cleanup_enabled": False,
     },
     "enrichment": {"enabled": True, "max_concurrency": 1},
@@ -139,6 +139,12 @@ def validate_settings(data: dict[str, Any]) -> dict[str, Any]:
         not isinstance(max_size_gb, int) or isinstance(max_size_gb, bool) or max_size_gb < 1
     ):
         raise SettingsError("max_size_gb must be None or a positive integer")
+    raw_capture_days = archive.get("raw_capture_retention_days", 14)
+    if not isinstance(raw_capture_days, int) or isinstance(raw_capture_days, bool) or raw_capture_days < 1:
+        raise SettingsError("raw_capture_retention_days must be a positive integer")
+    raw_capture_unlimited = archive.get("raw_capture_retention_unlimited", False)
+    if not isinstance(raw_capture_unlimited, bool):
+        raise SettingsError("raw_capture_retention_unlimited must be boolean")
     auto_cleanup = archive.get("auto_cleanup_enabled", False)
     if not isinstance(auto_cleanup, bool):
         raise SettingsError("archive.auto_cleanup_enabled must be boolean")

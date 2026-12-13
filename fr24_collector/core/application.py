@@ -7,7 +7,7 @@ from enum import Enum
 import math
 import threading
 import time
-from typing import Any
+from typing import Any, Iterable
 
 from .events import DomainEvent, EventBus
 
@@ -38,6 +38,7 @@ class ApplicationCore:
         livefeed_service: Any | None = None,
         enrichment_service: Any | None = None,
         event_bus: EventBus | None = None,
+        closeables: Iterable[Any] = (),
         livefeed_idle_seconds: float = 0.5,
         enrichment_idle_seconds: float = 0.5,
         error_backoff_seconds: float = 5.0,
@@ -50,6 +51,8 @@ class ApplicationCore:
         self.livefeed_service = livefeed_service
         self.enrichment_service = enrichment_service
         self.event_bus = event_bus or EventBus()
+        self.closeables = tuple(closeables)
+        self._closeables_closed = False
         self.livefeed_idle_seconds = livefeed_idle_seconds
         self.enrichment_idle_seconds = enrichment_idle_seconds
         self.error_backoff_seconds = error_backoff_seconds
@@ -160,8 +163,30 @@ class ApplicationCore:
             remaining = None if deadline is None else max(0.0, deadline - time.monotonic())
             thread.join(timeout=remaining)
         stopped = all(not thread.is_alive() for thread in threads)
+        if not stopped:
+            with self._lock:
+                self._state = ApplicationState.STOPPING
+            return False
+
+        close_error = None
         with self._lock:
-            self._state = ApplicationState.STOPPED if stopped else ApplicationState.STOPPING
-        if stopped:
-            self._publish_state(ApplicationState.STOPPED)
-        return stopped
+            if not self._closeables_closed:
+                for resource in self.closeables:
+                    close = getattr(resource, "close", None)
+                    if callable(close):
+                        try:
+                            close()
+                        except Exception as exc:
+                            close_error = exc
+                            break
+                self._closeables_closed = close_error is None
+            self._state = ApplicationState.ERROR if close_error else ApplicationState.STOPPED
+        if close_error is not None:
+            self.event_bus.publish(DomainEvent(
+                "ApplicationShutdownError",
+                payload={"error_type": type(close_error).__name__, "message": str(close_error)},
+            ))
+            self._publish_state(ApplicationState.ERROR)
+            return False
+        self._publish_state(ApplicationState.STOPPED)
+        return True

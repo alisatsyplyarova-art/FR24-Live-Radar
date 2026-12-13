@@ -1,0 +1,212 @@
+"""Single-cycle LiveFeed orchestration from radar area through file archive."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import itertools
+import math
+import threading
+from typing import Callable
+
+from ..archive.writer import ArchiveWriter
+from ..archive.repositories import AircraftRepository, FlightRepository
+from ..core.events import DomainEvent, EventBus
+from ..core.upsert import merge_aircraft, merge_flight
+from ..decoder.domain_adapter import adapt_livefeed_feed
+from ..network.areas import LiveFeedScheduler
+from ..network.har_template import LIVEFEED_URL, build_area_request_body
+from ..network.livefeed_executor import LiveFeedExecutor
+
+
+@dataclass(frozen=True)
+class LiveFeedCycleResult:
+    area_id: str
+    flight_count: int
+    selected_count: int
+    track_points_written: int
+    archive_failures: tuple[str, ...]
+    event_failures: tuple[str, ...]
+
+
+class LiveFeedCollectorService:
+    """Run one due radar-area request; the application owns the outer loop."""
+
+    def __init__(
+        self,
+        *,
+        template: bytes,
+        headers: dict[str, str],
+        scheduler: LiveFeedScheduler,
+        executor: LiveFeedExecutor,
+        aircraft_repository: AircraftRepository,
+        flight_repository: FlightRepository,
+        archive_writer: ArchiveWriter,
+        event_bus: EventBus,
+        failure_backoff_seconds: float = 10.0,
+        clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        initial_request_index: int = 0,
+    ) -> None:
+        if not math.isfinite(failure_backoff_seconds) or failure_backoff_seconds < 0:
+            raise ValueError("failure_backoff_seconds must be finite and non-negative")
+        self.template = bytes(template)
+        self.headers = dict(headers)
+        self.scheduler = scheduler
+        self.executor = executor
+        self.aircraft_repository = aircraft_repository
+        self.flight_repository = flight_repository
+        self.archive_writer = archive_writer
+        self.event_bus = event_bus
+        self.failure_backoff_seconds = failure_backoff_seconds
+        self.clock = clock
+        self._request_sequence = itertools.count(initial_request_index)
+        self._lock = threading.Lock()
+
+    def run_once(self) -> LiveFeedCycleResult | None:
+        moment = self.clock()
+        if moment.tzinfo is None or moment.utcoffset() is None:
+            raise ValueError("Collector clock must return timezone-aware datetime")
+        area = self.scheduler.next_due(moment)
+        if area is None:
+            return None
+
+        self.scheduler.mark_requested(area.area_id, moment)
+        try:
+            request_body = build_area_request_body(self.template, area)
+            with self._lock:
+                request_index = next(self._request_sequence)
+            decoded = self.executor.fetch(
+                url=LIVEFEED_URL,
+                body=request_body,
+                headers=self.headers,
+                request_index=request_index,
+            )
+        except Exception as exc:
+            self.scheduler.mark_failure(
+                area.area_id,
+                retry_after_seconds=self.failure_backoff_seconds,
+                at=moment,
+            )
+            self.event_bus.publish(DomainEvent(
+                "LiveFeedCycleFailed",
+                entity_id=area.area_id,
+                payload={"error_type": type(exc).__name__, "message": str(exc)},
+                event_time=moment,
+            ))
+            raise
+
+        self.scheduler.mark_success(area.area_id, moment)
+        selected_ids = {
+            str(int(feed.field_1))
+            for feed in decoded.selected_feeds
+            if feed.field_1 is not None and int(feed.field_1) > 0
+        }
+        selected_by_id = {}
+        for feed in decoded.selected_feeds:
+            if feed.field_1 is not None and int(feed.field_1) > 0:
+                selected_by_id[str(int(feed.field_1))] = feed
+        feeds_by_id = {}
+        for feed in decoded.feeds:
+            if feed.field_1 is None or int(feed.field_1) <= 0:
+                continue
+            identifier = str(int(feed.field_1))
+            if identifier not in feeds_by_id or identifier in selected_ids:
+                feeds_by_id[identifier] = feed
+        feeds_by_id.update(selected_by_id)
+
+        archive_failures: list[str] = []
+        event_failures: list[str] = []
+        track_points_written = 0
+        for identifier, feed in feeds_by_id.items():
+            observation = adapt_livefeed_feed(feed, selected=identifier in selected_ids)
+            existing_flight = self.flight_repository.get_optional(identifier)
+            flight = merge_flight(existing_flight, observation.flight) if existing_flight else observation.flight
+
+            aircraft_to_save = None
+            if observation.aircraft is not None:
+                if flight.aircraft_icao24 == observation.aircraft.icao24:
+                    existing_aircraft = self.aircraft_repository.get_optional(observation.aircraft.icao24)
+                    aircraft_to_save = (
+                        merge_aircraft(existing_aircraft, observation.aircraft)
+                        if existing_aircraft else observation.aircraft
+                    )
+                else:
+                    archive_failures.append(
+                        f"Flight {identifier}: ICAO24 conflict; Aircraft link not modified"
+                    )
+
+            if aircraft_to_save is not None:
+                try:
+                    self.archive_writer.save_aircraft(aircraft_to_save).result()
+                except Exception as exc:
+                    archive_failures.append(
+                        f"Aircraft {aircraft_to_save.icao24}: {type(exc).__name__}: {exc}"
+                    )
+                    continue
+
+            try:
+                self.archive_writer.save_flight(flight).result()
+            except Exception as exc:
+                archive_failures.append(
+                    f"Flight {identifier}: {type(exc).__name__}: {exc}"
+                )
+                continue
+
+            for point in observation.track_points:
+                try:
+                    if self.archive_writer.append_track(point).result():
+                        track_points_written += 1
+                except Exception as exc:
+                    archive_failures.append(
+                        f"Track {identifier}: {type(exc).__name__}: {exc}"
+                    )
+
+            event_errors = self.event_bus.publish(DomainEvent(
+                "FlightUpdated",
+                entity_id=identifier,
+                payload={
+                    "fr24_id": identifier,
+                    "icao24": flight.aircraft_icao24,
+                    "selected": identifier in selected_ids,
+                    "latitude": flight.latitude.value if flight.latitude else None,
+                    "longitude": flight.longitude.value if flight.longitude else None,
+                },
+                event_time=moment,
+            ))
+            event_failures.extend(f"FlightUpdated {identifier}: {error}" for error in event_errors)
+            if aircraft_to_save is not None:
+                event_errors = self.event_bus.publish(DomainEvent(
+                    "AircraftUpdated",
+                    entity_id=aircraft_to_save.icao24,
+                    payload={"icao24": aircraft_to_save.icao24, "fr24_id": identifier},
+                    event_time=moment,
+                ))
+                event_failures.extend(f"AircraftUpdated {aircraft_to_save.icao24}: {error}" for error in event_errors)
+
+            for diagnostic in observation.diagnostics:
+                event_errors = self.event_bus.publish(DomainEvent(
+                    "CollectorDiagnostic",
+                    entity_id=identifier,
+                    payload={"message": diagnostic},
+                    event_time=moment,
+                ))
+                event_failures.extend(f"CollectorDiagnostic {identifier}: {error}" for error in event_errors)
+
+        self.event_bus.publish(DomainEvent(
+            "LiveFeedCycleCompleted",
+            entity_id=area.area_id,
+            payload={
+                "flight_count": len(feeds_by_id),
+                "selected_count": len(selected_ids),
+                "track_points_written": track_points_written,
+                "archive_failure_count": len(archive_failures),
+            },
+            event_time=moment,
+        ))
+        return LiveFeedCycleResult(
+            area_id=area.area_id,
+            flight_count=len(feeds_by_id),
+            selected_count=len(selected_ids),
+            track_points_written=track_points_written,
+            archive_failures=tuple(archive_failures),
+            event_failures=tuple(event_failures),
+        )

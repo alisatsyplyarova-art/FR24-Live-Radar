@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "general": {
+    "language": "ru",
+    "theme": "system",
+    "start_minimized": false
+  },
+  "fr24": {
+    "livefeed_interval_seconds": 10,
+    "timeout_seconds": 20
+  },
+  "radar": {
+    "areas": []
+  },
+  "map": {
+    "provider": "unset",
+    "style": "default",
+    "tile_cache_limit_mb": 512
+  },
+  "archive": {
+    "track_retention_days": 90,
+    "track_retention_unlimited": false,
+    "max_size_gb": 20,
+    "raw_capture_retention_days": 14
+  },
+  "enrichment": {
+    "enabled": true,
+    "max_concurrency": 1
+  }
+}

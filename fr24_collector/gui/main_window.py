@@ -81,6 +81,7 @@ else:
             self._selected_flight_id: str | None = None
             self._retention_busy = False
             self._retention_worker = None
+            self._last_retention_preview = None
             self._relay = _EventRelay(self)
             self._relay.received.connect(self._on_event)
             self._unsubscribe = self.event_bus.subscribe("*", self._relay.received.emit)
@@ -344,14 +345,9 @@ else:
             self.max_archive_size.setRange(1, 100000)
             self.max_archive_size.setSuffix(" GB")
             self.max_archive_size.setValue(int(archive.get("max_size_gb", 20)))
-            self.auto_cleanup_enabled = QCheckBox(
-                "Автоматически применять очистку раз в сутки"
-            )
-            self.auto_cleanup_enabled.setChecked(bool(archive.get("auto_cleanup_enabled", False)))
             form.addRow("Срок хранения треков", self.retention_days)
             form.addRow("", self.retention_unlimited)
             form.addRow("Максимальный размер архива треков", self.max_archive_size)
-            form.addRow("", self.auto_cleanup_enabled)
 
             policy = QLabel(
                 'OpenStreetMap Standard: только обычный интерактивный просмотр. '
@@ -365,7 +361,7 @@ else:
             self.retention_preview_button.setEnabled(self.runtime is not None)
             self.retention_preview_button.clicked.connect(self._preview_retention)
             self.retention_apply_button = QPushButton("Выполнить очистку сейчас")
-            self.retention_apply_button.setEnabled(self.runtime is not None)
+            self.retention_apply_button.setEnabled(False)
             self.retention_apply_button.clicked.connect(self._apply_retention)
             layout.addWidget(self.retention_preview_button)
             layout.addWidget(self.retention_apply_button)
@@ -445,12 +441,16 @@ else:
             self._start_retention_task("preview")
 
         def _apply_retention(self) -> None:
-            if self.runtime is None or self._retention_busy:
+            preview = self._last_retention_preview
+            if self.runtime is None or self._retention_busy or preview is None:
+                return
+            if preview.files_to_rewrite <= 0:
                 return
             answer = QMessageBox.question(
                 self,
                 "Очистка архива треков",
-                "Будут удалены только устаревшие/лишние точки треков. "
+                f"По предварительному расчёту будет удалено точек: {preview.records_removed}. "
+                f"Освободится: {self._format_bytes(preview.bytes_reclaimable)}. "
                 "Исходные JSONL-файлы будут сохранены в backups/retention. Продолжить?",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
@@ -482,8 +482,11 @@ else:
             self._retention_busy = False
             enabled = self.runtime is not None
             self.retention_preview_button.setEnabled(enabled)
-            self.retention_apply_button.setEnabled(enabled)
             preview = result if mode == "preview" else result.preview
+            self._last_retention_preview = preview if mode == "preview" else None
+            self.retention_apply_button.setEnabled(
+                mode == "preview" and preview.files_to_rewrite > 0
+            )
             message = (
                 f"Размер до: {self._format_bytes(preview.total_before_bytes)}\n"
                 f"Размер после: {self._format_bytes(preview.total_after_bytes)}\n"
@@ -507,9 +510,10 @@ else:
 
         def _retention_failed(self, message: str) -> None:
             self._retention_busy = False
+            self._last_retention_preview = None
             enabled = self.runtime is not None
             self.retention_preview_button.setEnabled(enabled)
-            self.retention_apply_button.setEnabled(enabled)
+            self.retention_apply_button.setEnabled(False)
             QMessageBox.warning(self, "Ошибка обслуживания архива", message)
             self.statusBar().showMessage("Ошибка обслуживания архива", 7000)
 
@@ -522,7 +526,8 @@ else:
             self.start_button.setEnabled(True)
             self.stop_button.setEnabled(False)
             self.retention_preview_button.setEnabled(True)
-            self.retention_apply_button.setEnabled(True)
+            self.retention_apply_button.setEnabled(False)
+            self._last_retention_preview = None
             self._load_initial_archive()
             self._set_runtime_status("Runtime сконфигурирован; сбор остановлен")
 

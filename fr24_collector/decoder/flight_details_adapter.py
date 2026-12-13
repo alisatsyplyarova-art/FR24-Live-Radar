@@ -108,9 +108,9 @@ def _track_points(result: FlightDetailsResult) -> tuple[TrackPoint, ...]:
             continue
 
     info = result.flight_info
-    lat, lon, timestamp_ms = info.get("latitude"), info.get("longitude"), info.get("timestamp_ms")
+    lat, lon = info.get("latitude"), info.get("longitude")
+    timestamp_ms = info.get("timestamp_ms") or info.get("server_time_ms")
     if lat is not None and lon is not None and timestamp_ms is not None:
-        base_time = datetime.fromtimestamp(timestamp_ms / 1000.0, tz=timezone.utc)
         for item in result.position_buffer:
             try:
                 points.append(TrackPoint(
@@ -169,6 +169,9 @@ def apply_flight_details(
         flight.last_details_update = observed_at
     if flight.last_seen is None or observed_at > flight.last_seen:
         flight.last_seen = observed_at
+    if info.get("latitude") is not None and info.get("longitude") is not None:
+        if flight.last_position_time is None or observed_at > flight.last_position_time:
+            flight.last_position_time = observed_at
 
     candidate: Aircraft | None = aircraft
     identity_linked = False
@@ -199,6 +202,7 @@ def apply_flight_details(
         else:
             if flight.aircraft_icao24 is None:
                 flight.aircraft_icao24 = result.icao_hex
+            if flight.aircraft_icao24_metadata is None:
                 flight.aircraft_icao24_metadata = FieldValue(
                     result.icao_hex,
                     source=AcquisitionSource.FLIGHT_DETAILS,

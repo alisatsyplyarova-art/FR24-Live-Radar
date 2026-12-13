@@ -1165,6 +1165,16 @@ else:
                 )
                 self.start_button.setEnabled(not active and can_start)
                 self.stop_button.setEnabled(state in {"running", "stopping"})
+            elif event.event_type == "RawCaptureStored":
+                self.statusBar().showMessage(
+                    f"Raw capture сохранён: {event.payload.get('capture_path', '')}",
+                    5000,
+                )
+            elif event.event_type == "RawCaptureFailed":
+                self.statusBar().showMessage(
+                    f"Ошибка raw capture: {event.payload.get('error', '')}",
+                    10000,
+                )
             elif event.event_type == "WorkerError":
                 self.statusBar().showMessage(
                     f"Ошибка {event.entity_id}: {event.payload.get('error', '')}"

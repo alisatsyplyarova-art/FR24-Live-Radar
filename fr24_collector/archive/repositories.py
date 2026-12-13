@@ -70,6 +70,12 @@ class TrackRepository:
         self.conflicts = self.root / "conflicts"
         self._locks: dict[str, threading.RLock] = {}
         self._guard = threading.Lock()
+        self._maintenance_lock = threading.RLock()
+
+    @property
+    def maintenance_lock(self) -> threading.RLock:
+        """Exclusive lock shared by appends, reads and retention maintenance."""
+        return self._maintenance_lock
 
     def _lock(self, fr24_id: str) -> threading.RLock:
         with self._guard:
@@ -78,7 +84,7 @@ class TrackRepository:
     def append(self, point: TrackPoint) -> bool:
         path = self.directory / f"{point.fr24_id}.jsonl"
         conflict_path = self.conflicts / f"track_{point.fr24_id}.jsonl"
-        with self._lock(point.fr24_id):
+        with self._maintenance_lock, self._lock(point.fr24_id):
             if path.exists():
                 recover_jsonl_tail(path, quarantine_directory=self.root / "quarantine")
             existing = read_jsonl(path) if path.exists() else []
@@ -104,4 +110,5 @@ class TrackRepository:
         path = self.directory / f"{str(fr24_id).strip()}.jsonl"
         if not path.exists():
             return []
-        return [track_point_from_dict(item) for item in read_jsonl(path)]
+        with self._maintenance_lock, self._lock(str(fr24_id).strip()):
+            return [track_point_from_dict(item) for item in read_jsonl(path)]

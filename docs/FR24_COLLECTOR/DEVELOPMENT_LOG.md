@@ -284,3 +284,14 @@
 - Runtime exposes `backup_manager`; после остановки закрытого runtime GUI создаёт отдельный manager без закрытого writer для безопасной операции.
 - GitHub Actions run `49095926273`, commit `fa4c0e58229fdfdadeb3596ec70c444cfd68d1d1`: **163 tests passed**, workflow success.
 - Ограничения: GUI restore завершает работу приложения, пользователь запускает его повторно вручную; полный self-contained Windows package и clean-machine restore test ещё не выполнены.
+
+## Backup and restore foundation — 2026-12-13
+
+- `fr24_collector/archive/backup.py`: BackupManager supports settings/archive/captures/logs categories, excludes configured HAR, `.har`, `.env`, cookies/auth/secrets files, writes verified complete manifest with size/SHA-256 and atomically publishes snapshot directory.
+- `verify_backup()` checks schema, completion, safe relative paths, symlinks, file sizes and hashes.
+- `restore_backup()` refuses invalid snapshots, creates a safety backup first, atomically replaces listed files, preserves extra current files, and returns per-file errors. It never deletes unlisted files.
+- `ArchiveWriter.snapshot_lock()` drains queued writes and blocks new submissions during backup; TrackRepository maintenance lock blocks concurrent track appends/retention.
+- GUI backup workflow: create backup (captures/logs optional), verify latest, restore selected backup. Operations run off the Qt UI thread. Restore requires stopped collector and restarts the app after completion.
+- Tests cover secret/HAR exclusion, integrity, restore safety, extra-file preservation, path traversal and writer queue barrier.
+- GitHub Actions run `49095889503`, commit `78f77572748a1d146ee57c6f92919a2e2922925e`: **163 tests passed**.
+- Limitations: backup retention/pruning not implemented; restore is merge-based and does not delete files absent from the snapshot; consistency assumes writes go through ArchiveWriter/TrackRepository locks.

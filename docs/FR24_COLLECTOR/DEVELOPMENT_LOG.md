@@ -338,3 +338,15 @@
 - Added settings validation and runtime factory tests for the raw capture size cap.
 - GitHub Actions run `49097804922`, commit `9bde437c208b808cccf319a60074c2615e84ae78`: **178 tests passed**, workflow success.
 - Windows packaging workflow for this commit is still in progress.
+
+
+## Full handoff and verified Windows EXE — 2026-12-13
+
+- Created [HANDOFF_2026-12-13.md](HANDOFF_2026-12-13.md), a full recovery document covering project boundaries, approved architecture, FR24 protocol research, implementation modules, archive/retention, GUI, test inventory, exact commits/runs, artifact expiry and next steps.
+- Corrected earlier stale status: Windows workflow run `49097804918` is **completed/success**, not still running.
+- Windows job log confirms `Ran 178 tests`, PyInstaller `Build complete`, GUI smoke launch `--smoke-test-seconds 6` and successful artifact upload.
+- Artifact: `FR24Collector-Windows-x64`, ID `16669527091`, ZIP size `263,329,786` bytes, ZIP SHA-256 `15ca712049e7e8d9b13b9f7f47259f63a6ce925669944fb0804ca0156d69aed2`, expires `2026-12-20 10:25:11 UTC`.
+- Verified code commit used by the Windows build: `9bde437c208b808cccf319a60074c2615e84ae78`; separate unit run `49097804922`: 178 tests passed.
+- The artifact is a temporary CI artifact, not a signed installer or official Release. No user-machine clean Windows 10/11 validation has yet been performed.
+- Updated README, implementation plan, GUI spec, archive spec and project spec to remove stale "build pending" / "analysis placeholder" statements.
+- Current main remains unchanged at `495255c166e1046ed1bcc0ed8a5315ea07519c79`.

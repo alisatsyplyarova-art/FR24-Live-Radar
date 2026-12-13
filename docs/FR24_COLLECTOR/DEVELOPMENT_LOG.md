@@ -217,3 +217,14 @@
 - Предыдущие failed runs относятся к устаревшему тестовому ожиданию; текущая вершина ветки прошла полный standard-library unittest workflow.
 - Текущий branch checkpoint: `b31970009bb1fcadaf8252c308d5ecdef9ea77df`.
 - Следующая работа: покрыть GUI-логику через тестируемые независимые модели/контроллеры, проверить сохранение настроек и lifecycle при ошибках старта/остановки, затем перейти к retention/backup/History.
+
+
+## Runtime restart lifecycle — 2026-12-13
+
+- Исправлен lifecycle GUI после остановки: ApplicationCore закрывает ArchiveWriter и HTTP transport при shutdown, поэтому повторно запускать тот же объект нельзя.
+- После успешной остановки GUI теперь пересоздаёт runtime через factory из актуального JSON settings; Start снова доступен только после успешного создания новых ресурсов.
+- Сравнение runtime-настроек расширено: изменение FR24 или radar config, а также enrichment config отмечает необходимость пересоздания runtime.
+- Если новый runtime создать не удалось, сбор остаётся остановленным, Start отключён, причина показывается в статусной строке; приложение не использует уже закрытый transport.
+- Commit: `a738b8986aaed60ecb61d1b92d82618290bf90c1`.
+- GitHub Actions run `49094711837`: unit-test job завершился success; `145 tests passed`. На момент проверки job success, GitHub run metadata ещё показывал `in_progress`; полное workflow conclusion проверяется отдельно.
+- Следующий этап: добавить проверяемую модель/контроллер настроек GUI, затем реализовать retention preview/cleanup и backup/restore.

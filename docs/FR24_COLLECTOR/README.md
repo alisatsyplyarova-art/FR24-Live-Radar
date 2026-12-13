@@ -10,7 +10,7 @@
 - Базовая ветка: `main`. Изменения в `main` не вносились.
 - Рабочая локальная папка проекта: `C:\\FR24_Collector` (по состоянию на 2026-12-13).
 - Ветка создана от текущей `main`; существующие файлы и старый GUI не переписывались.
-- На этом этапе добавляется документация архитектуры. Реализация, тесты, сборка EXE и публикация релиза ещё не выполнялись.
+- Архитектурная документация добавлена; начата реализация domain/config/file archive foundation. GUI, network engine, тестовый CI и EXE packaging ещё не подтверждены как готовые.
 
 ## Обязательные правила работы
 
@@ -34,7 +34,7 @@
 | [NETWORK_AND_SCHEDULER.md](NETWORK_AND_SCHEDULER.md) | HTTP/2, LiveFeed, FlightDetails, зоны, retries, rate limiting, восстановление соединения |
 | [GUI_SPEC.md](GUI_SPEC.md) | Главное окно, онлайн-карта, Flights, Aircraft, History, Analysis, Settings |
 | [DATA_FORMATS_AND_ARCHIVE.md](DATA_FORMATS_AND_ARCHIVE.md) | JSON/JSONL, каталог архива, индексы, manifest, backups, recovery, retention |
-| [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | Этапы реализации, критерии готовности, тестовая стратегия и журнал решений |
+| [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | Этапы реализации, критерии готовности, тестовая стратегия и журнал решений |\n| [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) | Фактические изменения, commit history, проверки и ограничения |
 
 ## Подтверждённые решения пользователя
 

@@ -7,6 +7,7 @@ from typing import Callable, Any
 
 from ..archive.enrichment_queue_store import EnrichmentQueueStore
 from ..archive.repositories import AircraftRepository, FlightRepository, TrackRepository
+from ..archive.retention import TrackRetentionManager, TrackRetentionPolicy
 from ..archive.writer import ArchiveWriter
 from ..config.settings import load_settings
 from ..core.application import ApplicationCore
@@ -19,6 +20,7 @@ from ..network.livefeed_executor import LiveFeedExecutor
 from ..network.rate_limiter import RateLimiter
 from ..network.retry import RetryManager
 from ..network.transport import Http2Transport
+from .archive_maintenance import ArchiveMaintenanceService
 from .flight_details_enrichment import FlightDetailsEnrichmentService
 from .livefeed_collector import LiveFeedCollectorService
 
@@ -37,6 +39,7 @@ class CollectorRuntime:
     flight_repository: FlightRepository
     track_repository: TrackRepository
     archive_writer: ArchiveWriter
+    retention_manager: TrackRetentionManager
 
 
 def create_runtime(
@@ -151,6 +154,7 @@ def create_runtime(
         application_core = ApplicationCore(
             livefeed_service=livefeed_service,
             enrichment_service=enrichment_service,
+            maintenance_service=maintenance_service,
             event_bus=bus,
             closeables=(writer, transport),
         )
@@ -163,6 +167,7 @@ def create_runtime(
             flight_repository=flight_repository,
             track_repository=track_repository,
             archive_writer=writer,
+            retention_manager=retention_manager,
         )
     except Exception:
         if writer is not None:

@@ -61,8 +61,9 @@
 - [x] Atomic JSON repository and JSONL helpers.
 - [x] Aircraft/Flight/Track file repositories and duplicate/conflict handling.
 - [x] Rebuildable manifest and search indexes.
-- [ ] Torn-tail recovery with original preservation.
-- [ ] Middle-corruption quarantine.
+- [x] Torn-tail recovery with original preservation and SHA-256 verification.
+- [x] Middle-corruption detection; complete corrupt lines are never silently truncated.
+- [ ] Dedicated quarantine/review workflow for middle-corruption files.
 - [ ] ArchiveWriter queue/backpressure and crash recovery.
 - [ ] Backup/restore integrity workflow.
 - [ ] Retention preview and configurable cleanup.

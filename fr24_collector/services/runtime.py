@@ -1,0 +1,168 @@
+"""Build the configured Collector runtime from local JSON settings and HAR."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Any
+
+from ..archive.enrichment_queue_store import EnrichmentQueueStore
+from ..archive.repositories import AircraftRepository, FlightRepository, TrackRepository
+from ..archive.writer import ArchiveWriter
+from ..config.settings import load_settings
+from ..core.application import ApplicationCore
+from ..core.events import EventBus
+from ..network.areas import LiveFeedScheduler, RadarArea
+from ..network.enrichment import EnrichmentQueue
+from ..network.flight_details_executor import FlightDetailsExecutor
+from ..network.har_template import load_livefeed_template
+from ..network.livefeed_executor import LiveFeedExecutor
+from ..network.rate_limiter import RateLimiter
+from ..network.retry import RetryManager
+from ..network.transport import Http2Transport
+from .flight_details_enrichment import FlightDetailsEnrichmentService
+from .livefeed_collector import LiveFeedCollectorService
+
+
+class RuntimeConfigurationError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class CollectorRuntime:
+    settings: dict[str, Any]
+    root: Path
+    event_bus: EventBus
+    application_core: ApplicationCore
+    aircraft_repository: AircraftRepository
+    flight_repository: FlightRepository
+    track_repository: TrackRepository
+    archive_writer: ArchiveWriter
+
+
+def create_runtime(
+    settings_path: str | Path,
+    *,
+    event_bus: EventBus | None = None,
+    transport_factory: Callable[[float], Any] = Http2Transport,
+) -> CollectorRuntime:
+    """Create network, scheduler, archive and worker services from local settings.
+
+    The HAR is read locally. Only its LiveFeed body and allowlisted headers are
+    retained in memory; Cookie and Authorization are discarded.
+    """
+    path = Path(settings_path)
+    settings = load_settings(path)
+    fr24 = settings.get("fr24", {})
+    har_path = str(fr24.get("har_path", "")).strip()
+    if not har_path:
+        raise RuntimeConfigurationError("Укажите путь к локальному HAR в настройках FR24")
+    har_file = Path(har_path).expanduser()
+    if not har_file.is_file():
+        raise RuntimeConfigurationError(f"HAR-файл не найден: {har_file}")
+
+    area_settings = settings.get("radar", {}).get("areas", [])
+    if not area_settings:
+        raise RuntimeConfigurationError("Добавьте хотя бы одну область радара в настройках")
+
+    try:
+        template, headers = load_livefeed_template(har_file)
+        areas = [
+            RadarArea(
+                area_id=item["area_id"],
+                name=item["name"],
+                latitude=float(item["latitude"]),
+                longitude=float(item["longitude"]),
+                radius_km=float(item["radius_km"]),
+                interval_seconds=float(item.get(
+                    "interval_seconds", fr24.get("livefeed_interval_seconds", 10)
+                )),
+                priority=int(item.get("priority", 0)),
+                enabled=bool(item.get("enabled", True)),
+            )
+            for item in area_settings
+        ]
+    except Exception as exc:
+        raise RuntimeConfigurationError(f"Не удалось подготовить FR24 runtime: {exc}") from exc
+
+    root = path.parent.parent
+    root.mkdir(parents=True, exist_ok=True)
+    bus = event_bus or EventBus()
+    transport = transport_factory(float(fr24.get("timeout_seconds", 20)))
+    writer = None
+    try:
+        rate_limiter = RateLimiter(float(fr24.get("min_request_interval_seconds", 1.0)))
+        retry_manager = RetryManager(
+            base_delay_seconds=2.0,
+            max_delay_seconds=300.0,
+            max_attempts=5,
+        )
+        aircraft_repository = AircraftRepository(root)
+        flight_repository = FlightRepository(root)
+        track_repository = TrackRepository(root)
+        writer = ArchiveWriter(
+            aircraft_repository,
+            flight_repository,
+            track_repository,
+            max_queue_size=500,
+        )
+        scheduler = LiveFeedScheduler(areas)
+        livefeed_executor = LiveFeedExecutor(
+            transport,
+            rate_limiter=rate_limiter,
+            retry_manager=retry_manager,
+        )
+        livefeed_service = LiveFeedCollectorService(
+            template=template,
+            headers=headers,
+            scheduler=scheduler,
+            executor=livefeed_executor,
+            aircraft_repository=aircraft_repository,
+            flight_repository=flight_repository,
+            archive_writer=writer,
+            event_bus=bus,
+        )
+
+        enrichment_service = None
+        if settings.get("enrichment", {}).get("enabled", True):
+            queue_store = EnrichmentQueueStore(root / "archive" / "enrichment_queue.json")
+            queue = EnrichmentQueue(
+                max_pending=1000,
+                max_concurrency=int(settings.get("enrichment", {}).get("max_concurrency", 1)),
+                state_store=queue_store,
+            )
+            details_executor = FlightDetailsExecutor(
+                transport,
+                headers=headers,
+                rate_limiter=rate_limiter,
+                retry_manager=retry_manager,
+            )
+            enrichment_service = FlightDetailsEnrichmentService(
+                queue=queue,
+                executor=details_executor,
+                aircraft_repository=aircraft_repository,
+                flight_repository=flight_repository,
+                archive_writer=writer,
+                event_bus=bus,
+            )
+
+        application_core = ApplicationCore(
+            livefeed_service=livefeed_service,
+            enrichment_service=enrichment_service,
+            event_bus=bus,
+            closeables=(writer, transport),
+        )
+        return CollectorRuntime(
+            settings=settings,
+            root=root,
+            event_bus=bus,
+            application_core=application_core,
+            aircraft_repository=aircraft_repository,
+            flight_repository=flight_repository,
+            track_repository=track_repository,
+            archive_writer=writer,
+        )
+    except Exception:
+        if writer is not None:
+            writer.close()
+        transport.close()
+        raise

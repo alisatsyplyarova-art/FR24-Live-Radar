@@ -40,7 +40,7 @@ class MapHtmlTests(unittest.TestCase):
         url = "https://tiles.example/{z}/{x}/{y}.png?x=</script><script>alert(1)</script>"
         html = build_map_html(tile_url=url)
         self.assertNotIn("</script><script>alert(1)", html)
-        self.assertIn("<\\\\/script>", html)
+        self.assertIn("<\\/script>", html)
 
 
 if __name__ == "__main__":

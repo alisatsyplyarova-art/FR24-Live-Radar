@@ -108,7 +108,13 @@ class CaptureRegistry:
     ) -> CaptureRecord:
         if captured_at.tzinfo is None or captured_at.utcoffset() is None:
             raise ValueError("captured_at must be timezone-aware")
-        if not relative_path or Path(relative_path).is_absolute() or ".." in Path(relative_path).parts:
+        if (
+            not relative_path
+            or "\\" in relative_path
+            or ":" in relative_path
+            or Path(relative_path).is_absolute()
+            or ".." in Path(relative_path).parts
+        ):
             raise ValueError("relative_path must be a safe relative path")
         if len(sha256) != 64 or any(char not in "0123456789abcdef" for char in sha256.lower()):
             raise ValueError("sha256 must be a 64-character hexadecimal digest")

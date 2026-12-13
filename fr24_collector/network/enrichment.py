@@ -239,6 +239,8 @@ class EnrichmentQueue:
         error: str,
     ) -> None:
         moment = _aware_datetime(next_attempt_at)
+        if moment is None:
+            raise ValueError("next_attempt_at is required")
         identifier = str(fr24_id).strip()
         with self._lock:
             job = self._jobs.get(identifier)

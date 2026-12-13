@@ -56,10 +56,11 @@
 - [x] LiveFeed executor with HTTP/gRPC retry gate.
 - [x] HAR template loader and validated area request-body builder.
 - [x] In-memory EnrichmentQueue with TTL/priority/concurrency.
-- [ ] Wire HAR, area scheduler, transport, decoder and event bus end-to-end.
+- [x] Wire HAR, area scheduler, transport, decoder, archive and event bus into LiveFeed service/runtime factory.
 - [x] Persistent JSON enrichment queue with pending/running recovery, retry schedule and TTL persistence.
 - [ ] Enrichment worker lifecycle and distributed/multi-process coordination (not currently required for single-process app).
-- [ ] Integration tests for complete mocked LiveFeed cycle.
+- [x] Service tests for LiveFeed cycle, ordinary/selected merge, archive writes and failure paths.
+- [ ] Full runtime integration test from settings/HAR through mocked transport.
 
 ### Phase 5 — Archive
 - [x] Atomic JSON repository and JSONL helpers.
@@ -75,13 +76,12 @@
 - [ ] Crash/recovery tests.
 
 ### Phase 6 — GUI shell and Radar
-- PySide6 app shell/navigation.
-- worker/event bridge.
-- online map integration.
-- tile provider review and selection.
-- aircraft markers/layers.
-- stable selection and map state.
-- UI tests/manual checks.
+- [x] PySide6 app shell/navigation (Radar, Flights, Aircraft, History, Analysis, Settings tabs; History/Analysis remain placeholders).
+- [x] GUI event bridge and ApplicationCore start/stop controls.
+- [x] Online Leaflet map in Qt WebEngine with HTTPS tiles, attribution and local tile cache foundation.
+- [x] Aircraft/flight marker updates, selection bridge and track overlay foundation.
+- [ ] Review OSM tile usage policy/rate limits and finalize provider choice.
+- [ ] Windows UI/manual checks and GUI interaction tests.
 
 ### Phase 7 — Flights and Aircraft
 - virtualized/model-view table as needed;
@@ -98,10 +98,11 @@
 - analysis dashboards using local archive only.
 
 ### Phase 9 — Settings and diagnostics
-- all settings pages;
-- network/collector diagnostics;
-- archive/backup controls;
-- log viewer.
+- [x] FR24 HAR path selection and radar-area configuration UI with JSON persistence.
+- [ ] Remaining settings pages (network, enrichment, map, archive retention, backups, GUI, logs).
+- [ ] Network/collector diagnostics view.
+- [ ] Archive/backup controls.
+- [ ] Log viewer.
 
 ### Phase 10 — Integration, packaging, release
 - full regression;
@@ -172,3 +173,10 @@ A module is complete only when:
 ## 8. Latest implementation progress
 
 See [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for exact files, commits, test status and known limitations.
+
+
+## 9. GUI/runtime checkpoint — 2026-12-13
+
+- Runtime factory and GUI startup wiring exist in `fr24_collector/services/runtime.py` and `fr24_collector/gui/`.
+- Current branch includes the first runnable application shell and configuration screens, but no Windows manual validation or EXE packaging has been performed.
+- The last CI failure was traced to an attribution serialization expectation in `test_map_html`; code fix commit `a05270d811bad011a2d3432ff1c7805cfc7e3ea3` uses `ensure_ascii=False`. Verify the new workflow run before marking the regression resolved.

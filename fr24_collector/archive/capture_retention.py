@@ -89,7 +89,13 @@ class RawCaptureRetentionManager:
 
         for record in records:
             relative = Path(record.relative_path)
-            if relative.is_absolute() or ".." in relative.parts or len(relative.parts) != 1:
+            if (
+                "\\" in record.relative_path
+                or ":" in record.relative_path
+                or relative.is_absolute()
+                or ".." in relative.parts
+                or len(relative.parts) != 1
+            ):
                 skipped.append(record.relative_path)
                 warnings.append(f"{record.relative_path}: unsafe registry path; preserved")
                 continue

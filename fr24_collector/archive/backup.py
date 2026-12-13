@@ -150,6 +150,12 @@ class BackupManager:
             try:
                 relative = self._safe_relative(record["path"])
                 target = directory / relative
+                if target.is_symlink():
+                    raise BackupError("Backup file must not be a symlink")
+                try:
+                    target.resolve().relative_to(directory.resolve())
+                except ValueError as exc:
+                    raise BackupError("Backup file resolves outside backup directory") from exc
                 content = target.read_bytes()
                 total += len(content)
                 if len(content) != record["size_bytes"]:
@@ -261,6 +267,10 @@ class BackupManager:
                     content = (source / relative).read_bytes()
                     target = self.root / relative
                     target.parent.mkdir(parents=True, exist_ok=True)
+                    try:
+                        target.resolve().relative_to(self.root)
+                    except ValueError as exc:
+                        raise BackupError("Restore target resolves outside Collector root") from exc
                     atomic_replace_bytes(target, content)
                     restored += 1
                 except Exception as exc:

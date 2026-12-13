@@ -21,51 +21,52 @@
 - [x] Создать отдельную GitHub branch от main.
 - [x] Добавить документационный индекс и спецификации.
 - [x] Проверить исходную структуру репозитория и начать сверку legacy-кода.
-- [ ] Проверить документы на противоречия.
-- [ ] Сверить проектную спецификацию с локальным audit/spec и исследовательским репозиторием.
-- [ ] Закрыть критические OPEN решения.
+- [ ] Провести полную сверку документов с локальным audit/spec и исследовательским репозиторием.
+- [ ] Закрыть критические OPEN решения (карта provider, API limits, final runtime settings).
 
 ### Phase 1 — базовая структура и конфигурация
-- Пакетная структура.
-- Settings schema + validation + migrations.
-- ApplicationCore lifecycle.
-- Logging и redaction.
-- Unit tests.
+- [x] Пакетная структура.
+- [x] Settings schema + validation (migration framework ещё требуется).
+- [x] Domain models, identity rules, lifecycle guards, provenance merge.
+- [x] EventBus foundation.
+- [ ] ApplicationCore lifecycle wiring.
+- [ ] Structured logging и полный secret redaction audit.
 
 ### Phase 2 — доменные модели
-- Aircraft, Flight, TrackPoint, FieldMetadata.
-- Identity resolver и conflict model.
-- Field merge/freshness rules.
-- Lifecycle transitions.
-- Unit/property tests.
+- [x] Aircraft, Flight, TrackPoint, FieldValue.
+- [x] ICAO24/FR24 identity separation and validation.
+- [x] Provenance-aware field merge and conflict records.
+- [x] Lifecycle transitions and unit tests.
 
 ### Phase 3 — Decoder integration
-- Интеграция проверенного gRPC-Web/Protobuf decoder.
-- LiveFeed ordinary + selected feeds.
-- ExtraFlightInfo.
-- FlightDetails typed decoder.
-- Raw-to-decoded traceability.
-- Golden fixtures без cookies/tokens.
-- Regression tests.
+- [x] gRPC-Web frame/trailer parsing and status validation.
+- [x] Bridge to existing LiveFeed protobuf decoder.
+- [ ] ordinary + selected feed mapping into domain models.
+- [ ] ExtraFlightInfo field adapter and identity evidence checks.
+- [ ] FlightDetails typed decoder integration.
+- [ ] Raw-to-decoded traceability and safe golden fixtures.
 
 ### Phase 4 — Network Engine
-- HTTP/2 transport.
-- RateLimiter.
-- RetryManager.
-- ConnectionMonitor.
-- LiveFeedScheduler and areas.
-- EnrichmentScheduler.
-- Integration tests with mocked HTTP/gRPC.
+- [x] HTTP/2 transport foundation.
+- [x] RateLimiter and bounded RetryManager.
+- [x] Connection state model and radar area scheduler foundation.
+- [x] LiveFeed executor with HTTP/gRPC retry gate.
+- [x] HAR template loader and validated area request-body builder.
+- [x] In-memory EnrichmentQueue with TTL/priority/concurrency.
+- [ ] Wire HAR, area scheduler, transport, decoder and event bus end-to-end.
+- [ ] Persistent enrichment queue and worker lifecycle.
+- [ ] Integration tests for complete mocked LiveFeed cycle.
 
 ### Phase 5 — Archive
-- Atomic JSON repository.
-- JSONL TrackRepository.
-- ArchiveWriter queue/backpressure.
-- Manifest/indexes.
-- recovery/quarantine.
-- backup/restore.
-- retention preview and cleanup.
-- crash/recovery tests.
+- [x] Atomic JSON repository and JSONL helpers.
+- [x] Aircraft/Flight/Track file repositories and duplicate/conflict handling.
+- [x] Rebuildable manifest and search indexes.
+- [ ] Torn-tail recovery with original preservation.
+- [ ] Middle-corruption quarantine.
+- [ ] ArchiveWriter queue/backpressure and crash recovery.
+- [ ] Backup/restore integrity workflow.
+- [ ] Retention preview and configurable cleanup.
+- [ ] Crash/recovery tests.
 
 ### Phase 6 — GUI shell and Radar
 - PySide6 app shell/navigation.
@@ -135,7 +136,7 @@ A module is complete only when:
 - Architecture docs and development log are present in that branch.
 - Initial domain models, identity rules, lifecycle guards, provenance-aware merge, JSON settings, serializers, file repositories, track deduplication and unit tests have been added.
 - GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test step for commit `496fc08d` succeeded.
-- A GitHub Actions unittest workflow has been added; its result is not yet confirmed.
+- GitHub Actions unittest workflow is active; run `49090202996` for commit `496fc08da75014a40c4b0b28a0acd30ac456b66c` passed.
 - Existing README describes an older lightweight radar and local collector; this new Collector architecture is a planned evolution/rebuild and does not imply that the old code already implements these designs.
 - Source code has now been added in the new `fr24_collector/` package; legacy root modules remain unchanged.
 - Tests were run by GitHub Actions, not locally in this session. No EXE build/install was run.
@@ -159,7 +160,7 @@ A module is complete only when:
 ### 2026-12-13
 - Created branch `feature/fr24-collector-architecture` from `main`.
 - Added project handoff index, architecture spec, network/scheduler spec, GUI spec, archive/data formats spec, implementation roadmap.
-- Documentation only; no runtime code changes.
+- Added source modules and tests in isolated `fr24_collector/` and `tests/` directories; legacy root modules remain unchanged.
 
 
 ## 8. Latest implementation progress

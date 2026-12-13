@@ -40,6 +40,7 @@ class CollectorRuntime:
     track_repository: TrackRepository
     archive_writer: ArchiveWriter
     retention_manager: TrackRetentionManager
+    maintenance_service: ArchiveMaintenanceService
 
 
 def create_runtime(
@@ -190,6 +191,7 @@ def create_runtime(
             track_repository=track_repository,
             archive_writer=writer,
             retention_manager=retention_manager,
+            maintenance_service=maintenance_service,
         )
     except Exception:
         if writer is not None:

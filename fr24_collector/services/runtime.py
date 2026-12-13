@@ -111,18 +111,8 @@ def create_runtime(
             rate_limiter=rate_limiter,
             retry_manager=retry_manager,
         )
-        livefeed_service = LiveFeedCollectorService(
-            template=template,
-            headers=headers,
-            scheduler=scheduler,
-            executor=livefeed_executor,
-            aircraft_repository=aircraft_repository,
-            flight_repository=flight_repository,
-            archive_writer=writer,
-            event_bus=bus,
-        )
-
         enrichment_service = None
+        queue = None
         if settings.get("enrichment", {}).get("enabled", True):
             queue_store = EnrichmentQueueStore(root / "archive" / "enrichment_queue.json")
             queue = EnrichmentQueue(
@@ -144,6 +134,18 @@ def create_runtime(
                 archive_writer=writer,
                 event_bus=bus,
             )
+
+        livefeed_service = LiveFeedCollectorService(
+            template=template,
+            headers=headers,
+            scheduler=scheduler,
+            executor=livefeed_executor,
+            aircraft_repository=aircraft_repository,
+            flight_repository=flight_repository,
+            archive_writer=writer,
+            event_bus=bus,
+            enrichment_queue=queue,
+        )
 
         application_core = ApplicationCore(
             livefeed_service=livefeed_service,

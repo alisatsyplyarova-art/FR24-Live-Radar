@@ -487,7 +487,7 @@ else:
                     "Активный запрос ещё выполняется. Повторите остановку после его завершения.",
                 )
                 return
-            self.start_button.setEnabled(True)
+            self.start_button.setEnabled(bool(getattr(self.application_core, "can_start", True)))
             self.stop_button.setEnabled(False)
             self._set_runtime_status("Сбор остановлен")
 
@@ -554,8 +554,12 @@ else:
                 self._set_runtime_status(str(event.payload.get("state", "")))
                 state = event.payload.get("state")
                 active = state in {"starting", "running", "stopping"}
-                self.start_button.setEnabled(not active and self.application_core is not None)
-                self.stop_button.setEnabled(active and state != "starting")
+                can_start = bool(
+                    self.application_core is not None
+                    and getattr(self.application_core, "can_start", True)
+                )
+                self.start_button.setEnabled(not active and can_start)
+                self.stop_button.setEnabled(state in {"running", "stopping"})
             elif event.event_type == "WorkerError":
                 self.statusBar().showMessage(
                     f"Ошибка {event.entity_id}: {event.payload.get('error', '')}"

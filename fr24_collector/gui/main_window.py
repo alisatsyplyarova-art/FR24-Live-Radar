@@ -458,9 +458,9 @@ else:
             self.retention_apply_button.setEnabled(False)
             self.statusBar().showMessage("Выполняется анализ/очистка архива…")
             callback = (
-                self.runtime.retention_manager.preview
+                self.runtime.application_core.maintenance_service.preview
                 if mode == "preview"
-                else self.runtime.retention_manager.apply
+                else self.runtime.application_core.maintenance_service.run_now
             )
             worker = _BackgroundTask(callback)
             worker.signals.completed.connect(

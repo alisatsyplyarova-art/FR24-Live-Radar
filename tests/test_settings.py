@@ -32,6 +32,15 @@ class SettingsTests(unittest.TestCase):
         with self.assertRaises(SettingsError):
             validate_settings(data)
 
+    def test_raw_capture_retention_defaults_and_size_limit_validation(self):
+        self.assertEqual(DEFAULT_SETTINGS["archive"]["raw_capture_max_size_gb"], 5)
+        data = json.loads(json.dumps(DEFAULT_SETTINGS))
+        data["archive"]["raw_capture_max_size_gb"] = 10
+        self.assertEqual(validate_settings(data)["archive"]["raw_capture_max_size_gb"], 10)
+        data["archive"]["raw_capture_max_size_gb"] = 0
+        with self.assertRaises(SettingsError):
+            validate_settings(data)
+
     def test_secrets_are_rejected(self):
         data = json.loads(json.dumps(DEFAULT_SETTINGS))
         data["fr24"]["cookie"] = "must-not-be-stored"

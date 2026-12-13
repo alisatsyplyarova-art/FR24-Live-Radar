@@ -1,0 +1,46 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from fr24_collector.config.settings import (
+    DEFAULT_SETTINGS, SettingsError, load_settings, save_settings, validate_settings,
+)
+
+
+class SettingsTests(unittest.TestCase):
+    def test_missing_file_returns_independent_defaults(self):
+        with tempfile.TemporaryDirectory() as directory:
+            first = load_settings(Path(directory) / "missing.json")
+            first["general"]["language"] = "en"
+            second = load_settings(Path(directory) / "missing.json")
+            self.assertEqual(second["general"]["language"], DEFAULT_SETTINGS["general"]["language"])
+
+    def test_atomic_round_trip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config" / "settings.json"
+            save_settings(path, DEFAULT_SETTINGS)
+            self.assertEqual(load_settings(path), DEFAULT_SETTINGS)
+            self.assertFalse(list(path.parent.glob("*.tmp")))
+
+    def test_secrets_are_rejected(self):
+        data = json.loads(json.dumps(DEFAULT_SETTINGS))
+        data["fr24"]["cookie"] = "must-not-be-stored"
+        with self.assertRaises(SettingsError):
+            validate_settings(data)
+
+    def test_invalid_interval_is_rejected(self):
+        data = json.loads(json.dumps(DEFAULT_SETTINGS))
+        data["fr24"]["livefeed_interval_seconds"] = 0
+        with self.assertRaises(SettingsError):
+            validate_settings(data)
+
+    def test_unknown_schema_is_rejected(self):
+        data = json.loads(json.dumps(DEFAULT_SETTINGS))
+        data["schema_version"] = 999
+        with self.assertRaises(SettingsError):
+            validate_settings(data)
+
+
+if __name__ == "__main__":
+    unittest.main()

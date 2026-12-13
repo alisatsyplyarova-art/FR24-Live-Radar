@@ -328,3 +328,13 @@
 - Flights and Aircraft tables support column sorting; selection remains linked by stable FR24 ID/ICAO24 values in item data.
 - GitHub Actions run `49097466975`, commit `932cc05647df6906bc4ac437cf047bf3bd569920`: **177 tests passed**.
 - Windows build workflow for this revision is still in progress; no claim of packaged EXE success until smoke test completes.
+
+
+## Independent raw capture size policy — 2026-12-13
+
+- Raw capture retention now has independent days/unlimited and maximum-size (GB) controls; default cap is 5 GB.
+- When size limit is exceeded, oldest hash-verified processed BIN captures are pruned first. Pending, failed, unknown, unsafe, symlink and hash-mismatched captures remain protected.
+- Runtime factory and GUI live policy update both pass max_size_bytes to RawCaptureRetentionManager.
+- Added settings validation and runtime factory tests for the raw capture size cap.
+- GitHub Actions run `49097804922`, commit `9bde437c208b808cccf319a60074c2615e84ae78`: **178 tests passed**, workflow success.
+- Windows packaging workflow for this commit is still in progress.

@@ -105,7 +105,8 @@
 - [x] Playback at 1x/2x/5x/10x/30x; map follows historical coordinates.
 - [x] CSV, JSON and GeoJSON exports.
 - [ ] Filter by track source (LiveFeed/PositionBuffer/FlightDetails trail) and more advanced history search.
-- [ ] Analysis dashboards using local archive only.
+- [x] Initial local-only Analysis dashboard: archive counts, lifecycle, data coverage, track source distribution, top airports/routes and average altitude/speed.
+- [ ] Charts, date filters, trends and advanced analysis dashboards.
 
 ### Phase 9 — Settings and diagnostics
 - [x] FR24 HAR path selection and radar-area configuration UI with JSON persistence.
@@ -121,11 +122,11 @@
 - [ ] Log viewer.
 
 ### Phase 10 — Integration, packaging, release
-- full regression;
-- Windows 10/11 verification;
-- EXE build and clean-machine test;
-- install/run documentation;
-- release notes/checksums;
+- [x] Add Windows GitHub Actions workflow for PySide6 install, unit tests, one-file PyInstaller build, GUI smoke launch and artifact upload (verification pending).
+- [ ] Confirm Windows build, smoke-test and artifact-upload success.
+- [ ] Windows 10/11 clean-machine verification.
+- [ ] EXE build size/startup/security review and install/run documentation.
+- [ ] Release notes/checksums;
 - no publication until user approves.
 
 ## 3. Definition of Done
@@ -158,7 +159,7 @@ A module is complete only when:
 - New branch `feature/fr24-collector-architecture` was created from `main`.
 - Architecture docs and development log are present in that branch.
 - Initial domain models, identity rules, lifecycle guards, provenance-aware merge, JSON settings, serializers, file repositories, track deduplication and unit tests have been added.
-- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test run `49096668463` for commit `4f815ca20bd165410b6bb0bb88eaecb3a09a1aa4` succeeded (**169 tests**).
+- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test run `49097213902` for commit `bad7fe41376838ce500b302c5dd64582ebd58d24` succeeded (**177 tests**).
 - GitHub Actions unittest workflow is active; run `49090202996` for commit `496fc08da75014a40c4b0b28a0acd30ac456b66c` passed.
 - Existing README describes an older lightweight radar and local collector; this new Collector architecture is a planned evolution/rebuild and does not imply that the old code already implements these designs.
 - Source code has now been added in the new `fr24_collector/` package; legacy root modules remain unchanged.
@@ -238,3 +239,11 @@ See [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for exact files, commits, test stat
 - Combined maintenance preview/apply covers track and raw capture cleanup; scheduled cleanup remains opt-in and defaults off.
 - Verified CI: run `49096668463`, commit `4f815ca20bd165410b6bb0bb88eaecb3a09a1aa4`, 169 tests passed.
 - Remaining: Analysis, advanced Flights/Aircraft filters and provenance detail, raw capture size cap, backup pruning, structured logs, Windows UI validation and packaging.
+
+
+## 14. Analysis and Windows CI checkpoint — 2026-12-13
+
+- Initial local-only Analysis service and GUI dashboard are implemented; no extra FR24 requests are made for metrics.
+- Windows build workflow installs GUI dependencies, runs tests, packages one-file EXE, performs bounded GUI smoke launch and uploads artifact.
+- Unit CI: run `49097213902`, commit `bad7fe41376838ce500b302c5dd64582ebd58d24`, 177 tests passed.
+- Windows workflow run `49097213900` was still running at documentation time; packaging remains unverified until all steps complete.

@@ -153,12 +153,13 @@ Backpressure: ограничить очередь, отображать её р�
 
 ## 11. Backup
 
-Предлагаемые режимы:
-- settings-only;
-- working archive;
-- full project data.
+Реализованные категории:
+- settings;
+- archive;
+- captures (optional);
+- logs (optional).
 
-Состав копии (captures/logs включаются опционально). HAR, cookies, tokens, Authorization и секреты исключаются.
+HAR, cookies, tokens, Authorization, `.env` и явные secret files исключаются. Backup создаётся во временном каталоге, каждый файл проверяется по size/SHA-256, затем manifest помечается complete и каталог атомарно переименовывается.
 
 Безопасный процесс:
 1. Создать временный каталог backup.
@@ -173,12 +174,12 @@ Backpressure: ограничить очередь, отображать её р�
 Restore:
 - выбрать и проверить backup;
 - подтвердить действие;
-- сделать backup текущего состояния;
-- восстановить;
-- проверить целостность;
+- сделать safety backup текущего состояния;
+- атомарно восстановить файлы из manifest;
+- extra current files not present in snapshot are preserved (merge restore, no implicit delete);
 - записать результат.
 
-Не удалять предыдущую хорошую копию при неудаче нового backup.
+Не удалять предыдущую хорошую копию при неудаче нового backup. Backup retention/pruning пока не реализован.
 
 ## 12. Schema migration
 

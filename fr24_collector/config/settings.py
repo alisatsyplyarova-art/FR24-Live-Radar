@@ -19,7 +19,14 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "general": {"language": "ru", "theme": "system", "start_minimized": False},
     "fr24": {"livefeed_interval_seconds": 10, "timeout_seconds": 20},
     "radar": {"areas": []},
-    "map": {\n        "provider": "openstreetmap",\n        "tile_url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",\n        "attribution": "© OpenStreetMap contributors",\n        "style": "default",\n        "max_zoom": 19,\n        "tile_cache_limit_mb": 512,\n    },
+    "map": {
+        "provider": "openstreetmap",
+        "tile_url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "attribution": "© OpenStreetMap contributors",
+        "style": "default",
+        "max_zoom": 19,
+        "tile_cache_limit_mb": 512,
+    },
     "archive": {
         "track_retention_days": 90,
         "track_retention_unlimited": False,

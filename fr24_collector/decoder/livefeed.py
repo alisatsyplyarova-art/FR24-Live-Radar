@@ -1,16 +1,12 @@
-"""Bridge validated gRPC-Web frames to the existing researched protobuf decoder.
-
-This adapter intentionally does not map the legacy Feed.field_1 value to
-Aircraft ICAO24 or Flight FR24 ID. That identity mapping requires verified
-protocol evidence and is handled in a later domain-adapter stage.
-"""
+"""Bridge gRPC-Web frames to the existing protobuf decoder, including selected flights."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 from analysis_context import AnalysisContext
-from feed_decoder import decode_feed_response
+from feed_decoder import decode_feed, decode_feed_response
 from model import Feed, FeedResponse, SourceRef
+from protobuf_parser import WT_LEN, collect_fields
 
 from ..network.grpc_web_response import parse_grpc_web_response
 
@@ -26,6 +22,7 @@ class GrpcRpcError(RuntimeError):
 class DecodedLiveFeed:
     responses: tuple[FeedResponse, ...]
     feeds: tuple[Feed, ...]
+    selected_feeds: tuple[Feed, ...]
     request_index: int
     grpc_status: int
 
@@ -42,19 +39,34 @@ def decode_livefeed_body(body: bytes, request_index: int) -> DecodedLiveFeed:
 
     responses: list[FeedResponse] = []
     feeds: list[Feed] = []
+    selected_feeds: list[Feed] = []
     for message_index, payload in enumerate(result.data_frames):
         source = SourceRef(
             http_record_index=request_index,
             frame_index=message_index,
             protobuf_message_index=0,
         )
-        decoded = decode_feed_response(payload, source, AnalysisContext())
+        context = AnalysisContext()
+        decoded = decode_feed_response(payload, source, context)
         responses.append(decoded)
         feeds.extend(decoded.feeds)
+
+        # The legacy FeedResponse model does not expose LiveFeedResponse field 3.
+        # Decode selected_flight_list explicitly instead of silently discarding it.
+        try:
+            response_fields = collect_fields(payload)
+        except ValueError as exc:
+            raise ValueError(f"Invalid LiveFeedResponse protobuf: {exc}") from exc
+        for item in response_fields.get(3, []):
+            if item.wire_type == WT_LEN:
+                selected = decode_feed(item.raw_value, source, context)
+                selected_feeds.append(selected)
+                feeds.append(selected)
 
     return DecodedLiveFeed(
         responses=tuple(responses),
         feeds=tuple(feeds),
+        selected_feeds=tuple(selected_feeds),
         request_index=request_index,
         grpc_status=0,
     )

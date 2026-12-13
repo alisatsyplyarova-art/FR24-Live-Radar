@@ -227,8 +227,11 @@ All settings are stored in config/settings.json (except credentials/secrets, whi
 - `fr24_collector/gui/main_window.py`: вкладки Radar, Flights, Aircraft, History, Analysis, Settings; Radar splitter с таблицей, online map и detail panel; event bridge from background workers.
 - `map_widget.py` + `map_html.py`: QtWebEngine + Leaflet, markers, selection, track overlay, custom HTTPS tile provider, persistent disk HTTP cache, visible attribution.
 - Settings UI: HAR file picker, radar areas CRUD, request interval/timeout, map provider/tile URL/cache, track retention days/unlimited/max size, separate raw capture retention days/unlimited and explicit daily cleanup opt-in.
+- Flights tab: live search across FR24 ID/callsign/flight number/ICAO24/registration/type/origin/destination and sortable columns; Radar remains unfiltered.
+- Aircraft tab: live search across ICAO24/registration/type/linked FR24 IDs and sortable columns.
 - History tab: Flight selector, UTC date/time range, TrackPoint table, playback at 1x/2x/5x/10x/30x, map follows historical position, CSV/JSON/GeoJSON export.
-- Archive controls: asynchronous retention preview/apply, raw BIN and Track JSONL cleanup policies, backup create/verify/restore.
+- Analysis tab: initial local-only metrics for Flights/Aircraft/TrackPoints, lifecycle counts, data coverage, track sources, top airports/routes, average altitude/speed; background worker avoids blocking UI.
+- Archive controls: asynchronous combined preview/apply for Track JSONL and verified processed raw BIN retention; backup create/verify/restore.
 - `services/runtime.py`: runtime factory reads settings/HAR, builds scheduler, shared HTTP/2 transport/rate limiter/retry, persistent enrichment queue, archive repositories/writer, raw capture store/retention, backup manager and ApplicationCore. Cookie/Authorization from HAR are discarded.
 - If HAR path or radar areas are not configured, GUI opens in configuration mode; after saving settings runtime is created automatically.
-- Analysis remains a placeholder; advanced Flights/Aircraft filtering/sorting, detailed provenance/conflict panels, structured log viewer and Windows packaging remain pending.
+- Remaining: multi-condition filters, numeric-aware sorting/configurable columns, detailed provenance/conflict panels, advanced Analysis charts, structured log viewer, Windows packaging and clean-machine validation.

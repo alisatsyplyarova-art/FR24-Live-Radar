@@ -4,7 +4,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import hashlib
-import math
 from pathlib import Path
 
 from .capture_store import CaptureRecord, RawCaptureStore
@@ -124,7 +123,6 @@ class RawCaptureRetentionManager:
 
         selected: list[CaptureRecord] = []
         selected_bytes = 0
-        candidate_by_path = {item.relative_path: item for item in candidates}
         if self.policy.max_size_bytes is not None:
             projected = total_before
             age_candidates = [
@@ -133,7 +131,7 @@ class RawCaptureRetentionManager:
             ]
             for item in sorted(age_candidates, key=lambda item: item.captured_at):
                 path = self.directory / item.relative_path
-                size = path.stat().st_size if path.exists() else item.size_bytes
+                size = path.stat().st_size if path.exists() else 0
                 selected.append(item)
                 selected_bytes += size
                 projected -= size
@@ -162,7 +160,7 @@ class RawCaptureRetentionManager:
             selected = sorted(candidates, key=lambda item: item.captured_at)
             for item in selected:
                 path = self.directory / item.relative_path
-                selected_bytes += path.stat().st_size if path.exists() else item.size_bytes
+                selected_bytes += path.stat().st_size if path.exists() else 0
 
         total_after = max(0, total_before - selected_bytes)
         over_limit = (

@@ -66,7 +66,14 @@ class LiveFeedExecutor:
                 response: TransportResponse = self.transport.post(url, body, headers)
             except Exception as exc:
                 name = type(exc).__name__.lower()
-                category = "timeout" if "timeout" in name else "dns" if "dns" in name else "connection"
+                if "timeout" in name:
+                    category = "timeout"
+                elif "dns" in name:
+                    category = "dns"
+                elif "connect" in name or "network" in name or "readerror" in name or "writeerror" in name or "protocolerror" in name:
+                    category = "connection"
+                else:
+                    raise LiveFeedRequestError(f"Unexpected transport exception: {type(exc).__name__}") from exc
                 decision = self.retry_manager.decide(
                     attempt=attempt, error_category=category,
                 )

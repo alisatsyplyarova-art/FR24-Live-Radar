@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import tempfile
 from typing import Any
+from urllib.parse import urlsplit
 
 
 SCHEMA_VERSION = 1
@@ -18,7 +19,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "general": {"language": "ru", "theme": "system", "start_minimized": False},
     "fr24": {"livefeed_interval_seconds": 10, "timeout_seconds": 20},
     "radar": {"areas": []},
-    "map": {"provider": "unset", "style": "default", "tile_cache_limit_mb": 512},
+    "map": {\n        "provider": "openstreetmap",\n        "tile_url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",\n        "attribution": "© OpenStreetMap contributors",\n        "style": "default",\n        "max_zoom": 19,\n        "tile_cache_limit_mb": 512,\n    },
     "archive": {
         "track_retention_days": 90,
         "track_retention_unlimited": False,
@@ -62,6 +63,27 @@ def validate_settings(data: dict[str, Any]) -> dict[str, Any]:
         raise SettingsError("livefeed_interval_seconds must be >= 1")
     if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout < 1:
         raise SettingsError("timeout_seconds must be >= 1")
+    map_settings = data.get("map", {})
+    if not isinstance(map_settings, dict):
+        raise SettingsError("map settings must be an object")
+    provider = map_settings.get("provider", "openstreetmap")
+    if provider not in {"openstreetmap", "custom"}:
+        raise SettingsError("map.provider must be openstreetmap or custom")
+    tile_url = map_settings.get("tile_url", DEFAULT_SETTINGS["map"]["tile_url"])
+    parsed_tile_url = urlsplit(tile_url) if isinstance(tile_url, str) else None
+    if parsed_tile_url is None or parsed_tile_url.scheme != "https" or not parsed_tile_url.netloc:
+        raise SettingsError("map.tile_url must be a valid HTTPS URL")
+    if any(token not in tile_url for token in ("{z}", "{x}", "{y}")):
+        raise SettingsError("map.tile_url must include {z}, {x} and {y} placeholders")
+    attribution = map_settings.get("attribution", DEFAULT_SETTINGS["map"]["attribution"])
+    if not isinstance(attribution, str) or not attribution.strip() or len(attribution) > 500:
+        raise SettingsError("map.attribution must be non-empty and <= 500 characters")
+    max_zoom = map_settings.get("max_zoom", 19)
+    if not isinstance(max_zoom, int) or isinstance(max_zoom, bool) or not 1 <= max_zoom <= 22:
+        raise SettingsError("map.max_zoom must be an integer between 1 and 22")
+    cache_limit = map_settings.get("tile_cache_limit_mb", 512)
+    if not isinstance(cache_limit, int) or isinstance(cache_limit, bool) or not 32 <= cache_limit <= 4096:
+        raise SettingsError("map.tile_cache_limit_mb must be between 32 and 4096")
     archive = data.get("archive", {})
     if not isinstance(archive, dict):
         raise SettingsError("archive settings must be an object")

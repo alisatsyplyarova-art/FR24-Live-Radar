@@ -1,0 +1,464 @@
+"""New FR24 Collector desktop interface."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from ..config.settings import save_settings
+from ..core.events import EventBus
+from .map_widget import MapWidget
+
+
+try:
+    from PySide6.QtCore import QObject, Qt, Signal, Slot
+    from PySide6.QtWidgets import (
+        QAbstractItemView, QCheckBox, QComboBox, QFormLayout, QHBoxLayout,
+        QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
+        QSpinBox, QSplitter, QTabWidget, QTableWidget, QTableWidgetItem,
+        QVBoxLayout, QWidget,
+    )
+except ImportError as exc:  # pragma: no cover - optional desktop dependency
+    _QT_IMPORT_ERROR = exc
+
+    class MainWindow:  # type: ignore[no-redef]
+        def __init__(self, *args, **kwargs):
+            raise RuntimeError("FR24 Collector GUI requires PySide6") from _QT_IMPORT_ERROR
+else:
+    class _EventRelay(QObject):
+        received = Signal(object)
+
+
+    class MainWindow(QMainWindow):
+        def __init__(
+            self,
+            *,
+            settings: dict[str, Any],
+            settings_path: str | Path,
+            event_bus: EventBus,
+            application_core=None,
+            flight_repository=None,
+            aircraft_repository=None,
+            track_repository=None,
+            parent=None,
+        ) -> None:
+            super().__init__(parent)
+            self.settings = json.loads(json.dumps(settings))
+            self.settings_path = Path(settings_path)
+            self.event_bus = event_bus
+            self.application_core = application_core
+            self.flight_repository = flight_repository
+            self.aircraft_repository = aircraft_repository
+            self.track_repository = track_repository
+            self._flights: dict[str, dict[str, Any]] = {}
+            self._aircrafts: dict[str, dict[str, Any]] = {}
+            self._selected_flight_id: str | None = None
+            self._relay = _EventRelay(self)
+            self._relay.received.connect(self._on_event)
+            self._unsubscribe = self.event_bus.subscribe("*", self._relay.received.emit)
+
+            self.setWindowTitle("FR24 Collector")
+            self.resize(1500, 900)
+            self.tabs = QTabWidget(self)
+            self.setCentralWidget(self.tabs)
+            self._build_radar_tab()
+            self._build_flights_tab()
+            self._build_aircraft_tab()
+            self._build_placeholder_tab("История", "Архив треков и воспроизведение будут подключены следующим этапом.")
+            self._build_placeholder_tab("Анализ", "Статистика и аналитические инструменты будут подключены следующим этапом.")
+            self._build_settings_tab()
+            self.statusBar().showMessage("Сборщик остановлен")
+            if self.application_core is None:
+                self._set_runtime_status("Сетевой runtime ещё не сконфигурирован")
+            else:
+                self.start_button.setEnabled(True)
+                self.stop_button.setEnabled(False)
+
+        def _build_radar_tab(self) -> None:
+            tab = QWidget()
+            outer = QVBoxLayout(tab)
+            controls = QHBoxLayout()
+            self.start_button = QPushButton("Запустить сбор")
+            self.stop_button = QPushButton("Остановить")
+            self.start_button.setEnabled(self.application_core is not None)
+            self.stop_button.setEnabled(False)
+            self.start_button.clicked.connect(self._start_collection)
+            self.stop_button.clicked.connect(self._stop_collection)
+            controls.addWidget(self.start_button)
+            controls.addWidget(self.stop_button)
+            controls.addStretch(1)
+            outer.addLayout(controls)
+
+            splitter = QSplitter(Qt.Orientation.Horizontal, tab)
+            self.radar_table = self._new_flight_table()
+            self.radar_table.itemSelectionChanged.connect(self._on_table_selection)
+            splitter.addWidget(self.radar_table)
+
+            map_settings = self.settings.get("map", {})
+            cache_dir = self.settings_path.parent / "map-cache"
+            self.map_widget = MapWidget(
+                tile_url=map_settings.get("tile_url", "https://tile.openstreetmap.org/{z}/{x}/{y}.png"),
+                attribution=map_settings.get("attribution", "© OpenStreetMap contributors"),
+                center=tuple(map_settings.get("center", (40.0, 50.0))),
+                zoom=int(map_settings.get("zoom", 5)),
+                cache_directory=cache_dir,
+                cache_limit_mb=int(map_settings.get("tile_cache_limit_mb", 512)),
+            )
+            self.map_widget.flightSelected.connect(self._select_flight)
+            splitter.addWidget(self.map_widget)
+
+            details = QWidget()
+            self.details_form = QFormLayout(details)
+            self.detail_labels: dict[str, QLabel] = {}
+            for key, label in (
+                ("fr24_id", "FR24 ID"), ("icao24", "ICAO24"),
+                ("callsign", "Позывной"), ("flight_number", "Номер рейса"),
+                ("registration", "Регистрация"), ("aircraft_type", "Тип"),
+                ("route", "Маршрут"), ("altitude", "Высота, ft"),
+                ("speed", "Скорость, kt"), ("track", "Курс"),
+                ("vertical_speed", "Вертикальная скорость, ft/min"),
+                ("squawk", "Squawk"), ("on_ground", "На земле"),
+                ("last_seen", "Последнее обновление"),
+            ):
+                value = QLabel("—")
+                value.setTextFormat(Qt.TextFormat.PlainText)
+                value.setWordWrap(True)
+                self.detail_labels[key] = value
+                self.details_form.addRow(label, value)
+            splitter.addWidget(details)
+            splitter.setSizes([300, 850, 350])
+            outer.addWidget(splitter, 1)
+            self.tabs.addTab(tab, "Радар")
+
+        def _new_flight_table(self) -> QTableWidget:
+            table = QTableWidget(0, 5)
+            table.setHorizontalHeaderLabels(["Позывной", "Рейс", "Высота", "Скорость", "ICAO24"])
+            table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+            table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+            table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+            table.verticalHeader().setVisible(False)
+            table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+            return table
+
+        def _build_flights_tab(self) -> None:
+            tab = QWidget()
+            layout = QVBoxLayout(tab)
+            self.flights_table = self._new_flight_table()
+            self.flights_table.itemSelectionChanged.connect(self._on_flights_tab_selection)
+            layout.addWidget(self.flights_table)
+            self.tabs.addTab(tab, "Рейсы")
+
+        def _build_aircraft_tab(self) -> None:
+            tab = QWidget()
+            layout = QVBoxLayout(tab)
+            self.aircraft_table = QTableWidget(0, 4)
+            self.aircraft_table.setHorizontalHeaderLabels(["ICAO24", "Регистрация", "Тип", "Рейсов"])
+            self.aircraft_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+            self.aircraft_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+            layout.addWidget(self.aircraft_table)
+            self.tabs.addTab(tab, "Самолёты")
+
+        def _build_placeholder_tab(self, title: str, message: str) -> None:
+            tab = QWidget()
+            layout = QVBoxLayout(tab)
+            label = QLabel(message)
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setWordWrap(True)
+            layout.addWidget(label)
+            self.tabs.addTab(tab, title)
+
+        def _build_settings_tab(self) -> None:
+            tab = QWidget()
+            layout = QVBoxLayout(tab)
+            form = QFormLayout()
+            map_settings = self.settings.setdefault("map", {})
+            self.map_provider = QComboBox()
+            self.map_provider.addItem("OpenStreetMap Standard", "openstreetmap")
+            self.map_provider.addItem("Пользовательский HTTPS tile provider", "custom")
+            provider_index = self.map_provider.findData(map_settings.get("provider", "openstreetmap"))
+            self.map_provider.setCurrentIndex(max(0, provider_index))
+            self.tile_url = QLineEdit(map_settings.get("tile_url", "https://tile.openstreetmap.org/{z}/{x}/{y}.png"))
+            self.map_attribution = QLineEdit(map_settings.get("attribution", "© OpenStreetMap contributors"))
+            self.tile_cache = QSpinBox()
+            self.tile_cache.setRange(32, 4096)
+            self.tile_cache.setSuffix(" MB")
+            self.tile_cache.setValue(int(map_settings.get("tile_cache_limit_mb", 512)))
+            self.max_zoom = QSpinBox()
+            self.max_zoom.setRange(1, 22)
+            self.max_zoom.setValue(int(map_settings.get("max_zoom", 19)))
+            form.addRow("Провайдер карты", self.map_provider)
+            form.addRow("Tile URL", self.tile_url)
+            form.addRow("Атрибуция", self.map_attribution)
+            form.addRow("Лимит кэша карты", self.tile_cache)
+            form.addRow("Максимальный zoom", self.max_zoom)
+            layout.addLayout(form)
+
+            archive = self.settings.setdefault("archive", {})
+            self.retention_unlimited = QCheckBox("Хранить треки без ограничения по времени")
+            self.retention_unlimited.setChecked(bool(archive.get("track_retention_unlimited", False)))
+            self.retention_days = QSpinBox()
+            self.retention_days.setRange(1, 36500)
+            self.retention_days.setValue(int(archive.get("track_retention_days", 90)))
+            self.retention_days.setEnabled(not self.retention_unlimited.isChecked())
+            self.retention_unlimited.toggled.connect(
+                lambda checked: self.retention_days.setEnabled(not checked)
+            )
+            self.max_archive_size = QSpinBox()
+            self.max_archive_size.setRange(1, 100000)
+            self.max_archive_size.setSuffix(" GB")
+            self.max_archive_size.setValue(int(archive.get("max_size_gb", 20)))
+            form.addRow("Глубина архива", self.retention_days)
+            form.addRow("", self.retention_unlimited)
+            form.addRow("Максимальный размер архива", self.max_archive_size)
+
+            policy = QLabel(
+                'OpenStreetMap Standard: только обычный интерактивный просмотр. '
+                'Загрузка тайлов заранее и offline-карты для этого сервера запрещены. '
+                '<a href="https://operations.osmfoundation.org/policies/tiles/">Правила использования тайлов</a>.'
+            )
+            policy.setOpenExternalLinks(True)
+            policy.setWordWrap(True)
+            layout.addWidget(policy)
+            self.save_settings_button = QPushButton("Сохранить настройки")
+            self.save_settings_button.clicked.connect(self._save_settings)
+            layout.addWidget(self.save_settings_button)
+            layout.addStretch(1)
+            self.tabs.addTab(tab, "Настройки")
+
+        def _save_settings(self) -> None:
+            updated = json.loads(json.dumps(self.settings))
+            map_settings = updated.setdefault("map", {})
+            map_settings.update({
+                "provider": self.map_provider.currentData(),
+                "tile_url": self.tile_url.text().strip(),
+                "attribution": self.map_attribution.text().strip(),
+                "tile_cache_limit_mb": self.tile_cache.value(),
+                "max_zoom": self.max_zoom.value(),
+            })
+            archive = updated.setdefault("archive", {})
+            archive.update({
+                "track_retention_days": self.retention_days.value(),
+                "track_retention_unlimited": self.retention_unlimited.isChecked(),
+                "max_size_gb": self.max_archive_size.value(),
+            })
+            try:
+                save_settings(self.settings_path, updated)
+                self.settings = updated
+                self.map_widget.set_provider(
+                    tile_url=map_settings["tile_url"],
+                    attribution=map_settings["attribution"],
+                    max_zoom=map_settings["max_zoom"],
+                )
+            except Exception as exc:
+                QMessageBox.warning(self, "Ошибка настроек", str(exc))
+                return
+            self.statusBar().showMessage("Настройки сохранены", 5000)
+
+        def _start_collection(self) -> None:
+            if self.application_core is None:
+                return
+            try:
+                self.application_core.start()
+            except Exception as exc:
+                QMessageBox.warning(self, "Ошибка запуска", str(exc))
+                return
+            self.start_button.setEnabled(False)
+            self.stop_button.setEnabled(True)
+            self._set_runtime_status("Сбор запущен")
+
+        def _stop_collection(self) -> None:
+            if self.application_core is None:
+                return
+            if not self.application_core.stop(timeout=10):
+                QMessageBox.warning(
+                    self, "Остановка",
+                    "Активный запрос ещё выполняется. Повторите остановку после его завершения.",
+                )
+                return
+            self.start_button.setEnabled(True)
+            self.stop_button.setEnabled(False)
+            self._set_runtime_status("Сбор остановлен")
+
+        def _field_value(self, flight, name: str):
+            value = getattr(flight, name, None)
+            return value.value if value is not None else None
+
+        def _flight_payload(self, flight) -> dict[str, Any]:
+            return {
+                "fr24_id": flight.fr24_id,
+                "icao24": flight.aircraft_icao24,
+                "callsign": self._field_value(flight, "callsign"),
+                "flight_number": self._field_value(flight, "flight_number"),
+                "registration": self._field_value(flight, "registration"),
+                "aircraft_type": self._field_value(flight, "aircraft_type"),
+                "origin": self._field_value(flight, "origin"),
+                "destination": self._field_value(flight, "destination"),
+                "latitude": self._field_value(flight, "latitude"),
+                "longitude": self._field_value(flight, "longitude"),
+                "altitude": self._field_value(flight, "altitude_ft"),
+                "speed": self._field_value(flight, "ground_speed_kt"),
+                "track": self._field_value(flight, "track_deg"),
+                "vertical_speed": self._field_value(flight, "vertical_speed_fpm"),
+                "squawk": self._field_value(flight, "squawk"),
+                "on_ground": self._field_value(flight, "on_ground"),
+                "last_seen": flight.last_seen.isoformat() if flight.last_seen else None,
+            }
+
+        @Slot(object)
+        def _on_event(self, event) -> None:
+            if event.event_type == "FlightUpdated":
+                flight = None
+                if self.flight_repository is not None and event.entity_id:
+                    try:
+                        flight = self.flight_repository.get_optional(event.entity_id)
+                    except Exception:
+                        flight = None
+                if flight is not None:
+                    payload = self._flight_payload(flight)
+                else:
+                    payload = dict(event.payload)
+                identifier = str(event.entity_id or payload.get("fr24_id", ""))
+                if identifier:
+                    self._flights[identifier] = payload
+                    self._refresh_flight_views()
+            elif event.event_type == "AircraftUpdated":
+                identifier = str(event.payload.get("icao24", event.entity_id or ""))
+                if identifier:
+                    self._aircrafts[identifier] = dict(event.payload)
+                    self._refresh_aircraft_view()
+            elif event.event_type == "ApplicationStateChanged":
+                self._set_runtime_status(str(event.payload.get("state", "")))
+                running = event.payload.get("state") == "running"
+                self.start_button.setEnabled(not running and self.application_core is not None)
+                self.stop_button.setEnabled(running)
+            elif event.event_type == "WorkerError":
+                self.statusBar().showMessage(
+                    f"Ошибка {event.entity_id}: {event.payload.get('error', '')}"
+                )
+            elif event.event_type == "FlightDetailsEnriched":
+                self.statusBar().showMessage(f"FlightDetails обновлён: {event.entity_id}", 5000)
+                if event.entity_id and self.flight_repository is not None:
+                    try:
+                        flight = self.flight_repository.get_optional(event.entity_id)
+                        if flight:
+                            self._flights[str(event.entity_id)] = self._flight_payload(flight)
+                            self._refresh_flight_views()
+                    except Exception:
+                        pass
+
+        def _refresh_flight_views(self) -> None:
+            rows = list(self._flights.values())
+            rows.sort(key=lambda item: item.get("fr24_id", ""))
+            self._fill_flight_table(self.radar_table, rows)
+            self._fill_flight_table(self.flights_table, rows)
+            self.map_widget.update_flights([
+                {
+                    "fr24_id": item.get("fr24_id"),
+                    "callsign": item.get("callsign"),
+                    "flight_number": item.get("flight_number"),
+                    "latitude": item.get("latitude"),
+                    "longitude": item.get("longitude"),
+                }
+                for item in rows
+            ])
+            if self._selected_flight_id:
+                self._show_flight_details(self._selected_flight_id)
+
+        def _fill_flight_table(self, table: QTableWidget, rows: list[dict[str, Any]]) -> None:
+            selected = self._selected_flight_id
+            table.blockSignals(True)
+            table.setRowCount(len(rows))
+            selected_row = -1
+            for row_index, item in enumerate(rows):
+                values = (
+                    item.get("callsign") or "—",
+                    item.get("flight_number") or "—",
+                    item.get("altitude") if item.get("altitude") is not None else "—",
+                    item.get("speed") if item.get("speed") is not None else "—",
+                    item.get("icao24") or "—",
+                )
+                for column, value in enumerate(values):
+                    cell = QTableWidgetItem(str(value))
+                    cell.setData(Qt.ItemDataRole.UserRole, str(item.get("fr24_id", "")))
+                    table.setItem(row_index, column, cell)
+                if str(item.get("fr24_id")) == selected:
+                    selected_row = row_index
+            if selected_row >= 0:
+                table.selectRow(selected_row)
+            table.blockSignals(False)
+
+        def _on_table_selection(self) -> None:
+            items = self.radar_table.selectedItems()
+            if items:
+                self._select_flight(str(items[0].data(Qt.ItemDataRole.UserRole)))
+
+        def _on_flights_tab_selection(self) -> None:
+            items = self.flights_table.selectedItems()
+            if items:
+                self._select_flight(str(items[0].data(Qt.ItemDataRole.UserRole)))
+
+        def _select_flight(self, fr24_id: str) -> None:
+            self._selected_flight_id = str(fr24_id)
+            self._show_flight_details(self._selected_flight_id)
+            self.map_widget.center_on_flight(self._selected_flight_id)
+            if self.track_repository is not None:
+                try:
+                    points = self.track_repository.list(self._selected_flight_id)
+                    self.map_widget.set_track([
+                        {"latitude": point.latitude, "longitude": point.longitude}
+                        for point in points
+                    ])
+                except Exception:
+                    self.map_widget.clear_track()
+
+        def _show_flight_details(self, fr24_id: str) -> None:
+            item = self._flights.get(fr24_id)
+            if not item:
+                return
+            values = {
+                "fr24_id": item.get("fr24_id"),
+                "icao24": item.get("icao24"),
+                "callsign": item.get("callsign"),
+                "flight_number": item.get("flight_number"),
+                "registration": item.get("registration"),
+                "aircraft_type": item.get("aircraft_type"),
+                "route": " → ".join(str(item.get(key)) for key in ("origin", "destination") if item.get(key)) or None,
+                "altitude": item.get("altitude"),
+                "speed": item.get("speed"),
+                "track": item.get("track"),
+                "vertical_speed": item.get("vertical_speed"),
+                "squawk": item.get("squawk"),
+                "on_ground": item.get("on_ground"),
+                "last_seen": item.get("last_seen"),
+            }
+            for key, value in values.items():
+                self.detail_labels[key].setText("—" if value is None else str(value))
+
+        def _refresh_aircraft_view(self) -> None:
+            rows = sorted(self._aircrafts.items())
+            self.aircraft_table.setRowCount(len(rows))
+            for row, (icao24, item) in enumerate(rows):
+                values = (
+                    icao24,
+                    item.get("registration") or "—",
+                    item.get("aircraft_type") or "—",
+                    item.get("fr24_id") or "—",
+                )
+                for column, value in enumerate(values):
+                    self.aircraft_table.setItem(row, column, QTableWidgetItem(str(value)))
+
+        def _set_runtime_status(self, status: str) -> None:
+            self.statusBar().showMessage(f"Состояние: {status}")
+
+        def closeEvent(self, event) -> None:
+            self._unsubscribe()
+            if self.application_core is not None:
+                if not self.application_core.stop(timeout=10):
+                    self._unsubscribe = self.event_bus.subscribe("*", self._relay.received.emit)
+                    QMessageBox.warning(
+                        self, "Остановка",
+                        "Сборщик ещё выполняет активную операцию. Закрытие отменено.",
+                    )
+                    event.ignore()
+                    return
+            event.accept()

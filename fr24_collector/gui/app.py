@@ -7,6 +7,7 @@ import sys
 
 from ..config.settings import load_settings
 from ..core.events import EventBus
+from ..services.runtime import create_runtime
 from .main_window import MainWindow
 
 
@@ -40,15 +41,27 @@ def run_gui(
     app = QApplication(argv if argv is not None else sys.argv)
     app.setApplicationName("FR24 Collector")
     app.setOrganizationName("FR24 Collector")
+    bus = event_bus or EventBus()
+    runtime = None
+    startup_error = None
+    if application_core is None and settings.get("fr24", {}).get("har_path") and settings.get("radar", {}).get("areas"):
+        try:
+            runtime = create_runtime(path, event_bus=bus)
+        except Exception as exc:
+            startup_error = str(exc)
     window = MainWindow(
         settings=settings,
         settings_path=path,
-        event_bus=event_bus or EventBus(),
+        event_bus=bus,
         application_core=application_core,
+        runtime=runtime,
+        runtime_factory=create_runtime,
         flight_repository=flight_repository,
         aircraft_repository=aircraft_repository,
         track_repository=track_repository,
     )
+    if startup_error:
+        window.statusBar().showMessage(f"Runtime не запущен: {startup_error}")
     window.show()
     return app.exec()
 

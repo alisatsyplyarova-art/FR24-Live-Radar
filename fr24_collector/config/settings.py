@@ -6,6 +6,7 @@ material must be supplied by a separate protected runtime mechanism.
 from __future__ import annotations
 
 import json
+import math
 import os
 from pathlib import Path
 import tempfile
@@ -17,7 +18,7 @@ SCHEMA_VERSION = 1
 DEFAULT_SETTINGS: dict[str, Any] = {
     "schema_version": SCHEMA_VERSION,
     "general": {"language": "ru", "theme": "system", "start_minimized": False},
-    "fr24": {"livefeed_interval_seconds": 10, "timeout_seconds": 20},
+    "fr24": {"livefeed_interval_seconds": 10, "timeout_seconds": 20, "min_request_interval_seconds": 1.0, "har_path": ""},
     "radar": {"areas": []},
     "map": {
         "provider": "openstreetmap",
@@ -68,8 +69,34 @@ def validate_settings(data: dict[str, Any]) -> dict[str, Any]:
     timeout = fr24.get("timeout_seconds", 20)
     if not isinstance(interval, (int, float)) or isinstance(interval, bool) or interval < 1:
         raise SettingsError("livefeed_interval_seconds must be >= 1")
-    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout < 1:
-        raise SettingsError("timeout_seconds must be >= 1")
+    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not math.isfinite(timeout) or timeout < 1:
+        raise SettingsError("timeout_seconds must be finite and >= 1")
+    min_interval = fr24.get("min_request_interval_seconds", 1.0)
+    if not isinstance(min_interval, (int, float)) or isinstance(min_interval, bool) or not math.isfinite(min_interval) or min_interval < 0:
+        raise SettingsError("min_request_interval_seconds must be finite and >= 0")
+    har_path = fr24.get("har_path", "")
+    if not isinstance(har_path, str):
+        raise SettingsError("fr24.har_path must be a string")
+    radar = data.get("radar", {})
+    if not isinstance(radar, dict):
+        raise SettingsError("radar settings must be an object")
+    areas = radar.get("areas", [])
+    if not isinstance(areas, list):
+        raise SettingsError("radar.areas must be a list")
+    seen_area_ids = set()
+    for area in areas:
+        if not isinstance(area, dict):
+            raise SettingsError("Each radar area must be an object")
+        area_id = area.get("area_id")
+        if not isinstance(area_id, str) or not area_id.strip() or area_id in seen_area_ids:
+            raise SettingsError("Radar area IDs must be non-empty and unique")
+        seen_area_ids.add(area_id)
+        numeric = (area.get("latitude"), area.get("longitude"), area.get("radius_km"), area.get("interval_seconds", interval))
+        if any(not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) for value in numeric):
+            raise SettingsError(f"Radar area {area_id} has invalid numeric values")
+        latitude, longitude, radius, area_interval = numeric
+        if not -90 <= latitude <= 90 or not -180 <= longitude <= 180 or not 0 < radius <= 20000 or area_interval < 1:
+            raise SettingsError(f"Radar area {area_id} is outside allowed bounds")
     map_settings = data.get("map", {})
     if not isinstance(map_settings, dict):
         raise SettingsError("map settings must be an object")

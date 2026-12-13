@@ -43,7 +43,7 @@ jobs:
 
       - name: Build one-file Windows GUI executable
         shell: pwsh
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name FR24Collector --collect-all PySide6 --collect-all shiboken6 --hidden-import PySide6.QtWebEngineCore --hidden-import PySide6.QtWebEngineWidgets --hidden-import PySide6.QtWebChannel fr24_collector/gui/__main__.py
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name FR24Collector --collect-all PySide6 --collect-all shiboken6 --hidden-import PySide6.QtWebEngineCore --hidden-import PySide6.QtWebEngineWidgets --hidden-import PySide6.QtWebChannel main.py
 
       - name: Smoke test packaged GUI
         shell: pwsh

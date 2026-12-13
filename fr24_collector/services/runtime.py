@@ -103,6 +103,25 @@ def create_runtime(
         aircraft_repository = AircraftRepository(archive_root)
         flight_repository = FlightRepository(archive_root)
         track_repository = TrackRepository(archive_root)
+        archive_settings = settings.get("archive", {})
+        retention_days = (
+            None if archive_settings.get("track_retention_unlimited", False)
+            else int(archive_settings.get("track_retention_days", 90))
+        )
+        max_size_gb = archive_settings.get("max_size_gb", 20)
+        retention_policy = TrackRetentionPolicy(
+            max_age_days=retention_days,
+            max_size_bytes=int(max_size_gb * 1024**3) if max_size_gb is not None else None,
+            protected_flight_ids=frozenset(archive_settings.get("protected_flight_ids", [])),
+            protect_active_flights=True,
+        )
+        retention_manager = TrackRetentionManager(
+            track_repository=track_repository,
+            flight_repository=flight_repository,
+            root=archive_root,
+            policy=retention_policy,
+        )
+        maintenance_service = ArchiveMaintenanceService(retention_manager)
         writer = ArchiveWriter(
             aircraft_repository,
             flight_repository,

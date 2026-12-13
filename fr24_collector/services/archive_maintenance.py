@@ -6,7 +6,9 @@ from datetime import datetime, timedelta, timezone
 import math
 from typing import Callable
 
-from ..archive.capture_retention import RawCaptureRetentionManager, RawCaptureRetentionResult
+from ..archive.capture_retention import (
+    RawCaptureRetentionManager, RawCaptureRetentionPreview, RawCaptureRetentionResult,
+)
 from ..archive.retention import RetentionPreview, RetentionResult, TrackRetentionManager
 
 
@@ -16,7 +18,7 @@ from ..archive.retention import RetentionPreview, RetentionResult, TrackRetentio
 @dataclass(frozen=True)
 class ArchiveMaintenancePreview:
     tracks: RetentionPreview
-    raw_captures: object
+    raw_captures: RawCaptureRetentionPreview
 
     @property
     def total_before_bytes(self) -> int:
@@ -95,7 +97,7 @@ class ArchiveMaintenanceService:
         raw_preview = self.raw_capture_manager.preview(now=moment)
         return ArchiveMaintenancePreview(track_preview, raw_preview)
 
-    def run_now(self) -> RetentionResult:
+    def run_now(self) -> RetentionResult | ArchiveMaintenanceResult:
         now = self.clock()
         if now.tzinfo is None or now.utcoffset() is None:
             raise ValueError("Maintenance clock must return timezone-aware datetime")
@@ -104,7 +106,7 @@ class ArchiveMaintenanceService:
         self.next_run_at = now + timedelta(seconds=self.interval_seconds)
         return result
 
-    def run_once(self) -> RetentionResult | None:
+    def run_once(self) -> RetentionResult | ArchiveMaintenanceResult | None:
         now = self.clock()
         if now.tzinfo is None or now.utcoffset() is None:
             raise ValueError("Maintenance clock must return timezone-aware datetime")
@@ -123,7 +125,7 @@ class ArchiveMaintenanceService:
             self.next_run_at = now + timedelta(seconds=self.interval_seconds)
         return result
 
-    def _apply(self, now: datetime):
+    def _apply(self, now: datetime) -> RetentionResult | ArchiveMaintenanceResult:
         track_result = self.manager.apply(now=now)
         if self.raw_capture_manager is None:
             return track_result

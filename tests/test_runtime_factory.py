@@ -90,6 +90,10 @@ class RuntimeFactoryTests(unittest.TestCase):
                 runtime.raw_capture_retention_manager,
                 runtime.maintenance_service.raw_capture_manager,
             )
+            self.assertEqual(
+                runtime.raw_capture_retention_manager.policy.max_size_bytes,
+                5 * 1024**3,
+            )
             self.assertFalse(runtime.application_core.maintenance_service.auto_cleanup_enabled)
             self.assertIs(runtime.retention_manager, runtime.application_core.maintenance_service.manager)
             self.assertEqual(runtime.aircraft_repository.directory, runtime.root / "archive" / "aircraft")

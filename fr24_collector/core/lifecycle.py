@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from .models import Flight, FlightStatus, require_utc
+from .models import Flight, FlightStatus, require_utc, utc_now
 
 
 _ALLOWED = {
@@ -30,5 +30,5 @@ def transition_flight(
     if target is FlightStatus.COMPLETED and not explicit_completion:
         raise ValueError("Flight completion requires explicit FR24 completion evidence")
     if target is FlightStatus.COMPLETED:
-        flight.completed_at = require_utc(at, "completed_at") if at else flight.completed_at
+        flight.completed_at = require_utc(at, "completed_at") if at else utc_now()
     flight.status = target

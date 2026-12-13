@@ -49,8 +49,9 @@ class RadarArea:
 class LiveFeedScheduler:
     """Select due areas by priority, then oldest request to avoid starvation."""
     def __init__(self, areas: Iterable[RadarArea] = ()) -> None:
-        self._areas = {area.area_id: area for area in areas}
-        if len(self._areas) != len(list(self._areas.values())):
+        area_list = list(areas)
+        self._areas = {area.area_id: area for area in area_list}
+        if len(self._areas) != len(area_list):
             raise ValueError("Duplicate area_id")
 
     @property

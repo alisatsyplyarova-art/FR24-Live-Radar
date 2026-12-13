@@ -10,7 +10,7 @@
 - Базовая ветка: `main`. Изменения в `main` не вносились.
 - Рабочая локальная папка проекта: `C:\\FR24_Collector` (по состоянию на 2026-12-13).
 - Ветка создана от текущей `main`; существующие файлы и старый GUI не переписывались.
-- Архитектурная документация и базовые модули domain/config/archive/network реализуются поэтапно. GUI и EXE packaging ещё не реализованы.
+- Реализованы domain/config/archive/network foundations, LiveFeed/FlightDetails services, runtime factory, ApplicationCore и базовый PySide6/QtWebEngine GUI shell с Leaflet online map. GUI функционально неполный; EXE packaging не реализован.
 
 ## Обязательные правила работы
 
@@ -39,7 +39,7 @@
 
 ## Подтверждённые решения пользователя
 
-- Для FR24 Collector выбирается **онлайн-карта**.
+- Для FR24 Collector выбирается **онлайн-карта**. Начальный provider — OpenStreetMap Standard (предварительный default), также поддерживается custom HTTPS tile URL; окончательный provider можно изменить.
 - GUI создаётся заново; старый GUI используется только как справочный материал, его не нужно восстанавливать.
 - Физический самолёт `Aircraft` отделён от конкретного рейса `Flight`.
 - `Aircraft` идентифицируется надёжным ICAO24; `Flight` — FR24 ID.
@@ -53,7 +53,7 @@
 
 ## Где продолжать
 
-Следующий этап: crash recovery и ArchiveWriter/backpressure; затем persistent enrichment queue и сквозная связка HAR → scheduler → transport → decoder → domain/archive. GUI строить после стабилизации application services.
+Следующий этап: GUI завершение (Flight/Aircraft detail, filters, History/Analysis), retention/backup/recovery, structured logging и Windows packaging. Online map и runtime wiring уже имеют базовую реализацию.
 
 ## Статусы
 
@@ -64,4 +64,4 @@
 - **ПРОВЕРЕНО** — подтверждено кодом, экспериментом или фактическим результатом.
 - **НЕ РЕАЛИЗОВАНО** — описано, но кода пока нет.
 
-Последнее обновление: 2026-12-13. Последняя проверенная реализация: commit `7cd345e3cec3dc55705bf91c8d69808c62bfe696` (GitHub Actions unit tests: success).
+Последнее обновление: 2026-12-13. Последняя проверенная реализация: commit `b82b480e962d407e7671e5f9b5e1ce16adda79a4` (GitHub Actions: 145 tests, success).

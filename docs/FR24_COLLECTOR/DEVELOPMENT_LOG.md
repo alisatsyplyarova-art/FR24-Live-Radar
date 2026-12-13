@@ -170,3 +170,13 @@
 - Добавлены service tests: один цикл, selected/ordinary merge, track persistence, no due area, network failure, corrupt archive preservation.
 - Проверка: GitHub Actions run `49093004963`, commit `970ebe1dcfb5645bf174ee9d61ba357ad5f77a32`, unit tests success.
 - Ограничение: service предоставляет `run_once()`, но долгоживущий application loop, GUI lifecycle и остановка по событиям пока не подключены.
+
+## FlightDetails enrichment worker service — 2026-12-13
+
+- Добавлен `fr24_collector/services/flight_details_enrichment.py`: `enqueue_if_needed()`, `enqueue_active_flights()` и `run_once()` соединяют persistent EnrichmentQueue, FlightDetailsExecutor, domain adapter, file repositories, ArchiveWriter и EventBus.
+- Успех сохраняет Aircraft/Flight/TrackPoint и закрывает очередь с success TTL; not-found использует отдельный not_found TTL; постоянные ошибки получают error TTL.
+- Исчерпанные transient network/gRPC ошибки и archive/apply failures возвращаются в persistent очередь с bounded exponential delay; interrupted running jobs при рестарте уже восстанавливаются как pending.
+- ICAO24 конфликт записывается в Flight; существующая связь не перезаписывается, конфликтующий Aircraft не сохраняется как связанный.
+- Добавлены тесты успешного обогащения, not-found, gRPC retry, transport retry, ICAO conflict и записи треков.
+- Проверка: GitHub Actions run `49093246098`, commit `97c088b4980c0fde33531b2670683d3a10f22cbe`, завершился success; unit-test step passed.
+- Ограничение: service предоставляет `run_once()`; постоянный worker loop, shutdown coordination и автоматический сбор кандидатов из LiveFeed service пока не соединены в ApplicationCore.

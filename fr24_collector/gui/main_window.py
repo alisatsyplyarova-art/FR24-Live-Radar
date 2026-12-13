@@ -328,6 +328,9 @@ else:
             self._refresh_radar_area_table()
 
             archive = self.settings.setdefault("archive", {})
+            self.auto_cleanup_enabled = QCheckBox("Автоматически очищать архив раз в сутки")
+            self.auto_cleanup_enabled.setChecked(bool(archive.get("auto_cleanup_enabled", False)))
+            form.addRow("", self.auto_cleanup_enabled)
             self.retention_unlimited = QCheckBox("Хранить треки без ограничения по времени")
             self.retention_unlimited.setChecked(bool(archive.get("track_retention_unlimited", False)))
             self.retention_days = QSpinBox()
@@ -463,9 +466,9 @@ else:
             self.retention_apply_button.setEnabled(False)
             self.statusBar().showMessage("Выполняется анализ/очистка архива…")
             callback = (
-                self.runtime.application_core.maintenance_service.preview
+                self.runtime.maintenance_service.preview
                 if mode == "preview"
-                else self.runtime.application_core.maintenance_service.run_now
+                else self.runtime.maintenance_service.run_now
             )
             worker = _BackgroundTask(callback)
             worker.signals.completed.connect(
@@ -573,6 +576,7 @@ else:
                         protected_flight_ids=frozenset(archive.get("protected_flight_ids", [])),
                         protect_active_flights=True,
                     ))
+                    self.runtime.maintenance_service.auto_cleanup_enabled = archive["auto_cleanup_enabled"]
                     self.runtime.application_core.maintenance_service.auto_cleanup_enabled = (
                         archive["auto_cleanup_enabled"]
                     )

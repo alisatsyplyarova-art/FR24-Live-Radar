@@ -126,8 +126,8 @@ def recover_jsonl_tail(
         if not original:
             return None
 
-        has_final_newline = original.endswith(b"\\n")
-        complete_prefix = original if has_final_newline else original[: original.rfind(b"\\n") + 1]
+        has_final_newline = original.endswith(b"\n")
+        complete_prefix = original if has_final_newline else original[: original.rfind(b"\n") + 1]
         complete_records: list[dict[str, Any]] = []
         try:
             for line_number, raw_line in enumerate(complete_prefix.splitlines(), 1):
@@ -155,7 +155,7 @@ def recover_jsonl_tail(
         except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
             append_newline = False
 
-        repaired = original + b"\\n" if append_newline else complete_prefix
+        repaired = original + b"\n" if append_newline else complete_prefix
         quarantine.mkdir(parents=True, exist_ok=True)
         backup_fd, backup_name = tempfile.mkstemp(
             prefix=target.name + ".",

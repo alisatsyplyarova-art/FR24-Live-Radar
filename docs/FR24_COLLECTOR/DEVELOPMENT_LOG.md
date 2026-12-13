@@ -261,3 +261,13 @@
 - Automatic daily cleanup is opt-in (`archive.auto_cleanup_enabled=false` by default); the maintenance worker does not delete data unless explicitly enabled. Manual cleanup remains available with preview and confirmation.
 - `CollectorRuntime` exposes `retention_manager` and `maintenance_service`; GUI policy changes are applied live under TrackRepository maintenance lock.
 - Runtime factory passes the configured retention policy and opt-in flag. CI run `49095440901` / commit `ac1cdad945a34835e1aa95f866a044d8b663df9e`: 157 tests passed.
+
+
+## Retention UI safety refinements — 2026-12-13
+
+- Кнопка применения очистки теперь доступна только после успешного предпросмотра, если есть файлы для изменения.
+- Диалог подтверждения показывает рассчитанное количество удаляемых точек и освобождаемый объём; ручная операция идёт через `ArchiveMaintenanceService.run_now()`, чтобы сдвинуть следующий ежедневный запуск.
+- При изменении retention settings предыдущий preview инвалидируется; повторное применение требует нового расчёта.
+- Устранён повторяющийся элемент auto-cleanup в настройках; осталась одна настройка с default off.
+- Закрытие окна блокируется, пока выполняется фоновый preview/cleanup, чтобы не прервать файловую операцию.
+- GitHub Actions run `49095600577`, commit `83c9a5abd2868b5b924d83e0eacb992c7b905cb4`: workflow success, **157 tests passed**.

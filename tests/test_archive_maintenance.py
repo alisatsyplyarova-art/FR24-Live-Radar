@@ -30,7 +30,7 @@ class ArchiveMaintenanceServiceTests(unittest.TestCase):
         current = [NOW]
         manager = FakeManager()
         service = ArchiveMaintenanceService(
-            manager, interval_seconds=86400, clock=lambda: current[0],
+            manager, interval_seconds=86400, auto_cleanup_enabled=True, clock=lambda: current[0],
         )
         self.assertIsNone(service.run_once())
         self.assertEqual(service.next_run_at, NOW + timedelta(days=1))
@@ -53,6 +53,18 @@ class ArchiveMaintenanceServiceTests(unittest.TestCase):
         result = service.run_once()
         self.assertEqual(result.errors, ("write failed",))
         self.assertEqual(service.next_run_at, current[0] + timedelta(hours=1))
+
+
+    def test_scheduled_cleanup_is_opt_in(self):
+        current = [NOW]
+        manager = FakeManager()
+        service = ArchiveMaintenanceService(
+            manager, interval_seconds=86400, clock=lambda: current[0],
+        )
+        self.assertIsNone(service.run_once())
+        current[0] += timedelta(days=2)
+        self.assertIsNone(service.run_once())
+        self.assertEqual(manager.calls, [])
 
     def test_manual_cleanup_resets_next_scheduled_run(self):
         manager = FakeManager()

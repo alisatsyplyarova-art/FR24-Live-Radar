@@ -174,3 +174,7 @@ network log fields:
 `LiveFeedCollectorService.run_once()` now connects `LiveFeedScheduler` → protobuf-aware HAR request builder → `LiveFeedExecutor` → gRPC-Web/Protobuf decoder → domain adapter/upsert → `ArchiveWriter` → `EventBus`. Ordinary and selected feed variants are merged by FR24 ID; track samples are unioned without discarding unique points. Network failures and archive failures are reported separately. The service is single-cycle only; the continuous application loop and GUI lifecycle remain pending.
 
 FlightDetails has its own `FlightDetailsExecutor` and typed response decoder. It shares the RateLimiter and RetryManager policy but remains separately scheduled through the persistent EnrichmentQueue; its worker lifecycle is pending.
+
+## FlightDetails queue worker foundation
+
+`FlightDetailsEnrichmentService.run_once()` claims one persistent job, calls FlightDetailsExecutor, applies typed response data, writes Aircraft/Flight/TrackPoint and completes with success/not_found/error TTL. Transient exhausted HTTP/gRPC failures and archive failures are rescheduled in the JSON-backed queue. The outer continuous worker loop and ApplicationCore shutdown remain pending.

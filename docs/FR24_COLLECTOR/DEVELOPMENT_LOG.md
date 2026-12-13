@@ -319,3 +319,12 @@
 - Added Windows GitHub Actions workflow `.github/workflows/windows-gui.yml`: installs PySide6/HTTP2 dependencies, runs all tests, builds one-file PyInstaller EXE, launches a short GUI smoke test and uploads a 7-day artifact. This is CI artifact only, not a GitHub Release.
 - GitHub Actions unit-test run `49097213902`, commit `bad7fe41376838ce500b302c5dd64582ebd58d24`: **177 tests passed**.
 - Windows GUI build/smoke run `49097213900` was still in progress at this checkpoint; do not mark Windows packaging verified until build, smoke-test and artifact-upload steps all succeed.
+
+
+## Flights/Aircraft search and sorting — 2026-12-13
+
+- Flights tab now has live text search across FR24 ID, callsign, flight number, ICAO24, registration, aircraft type, origin and destination; Radar table remains unfiltered.
+- Aircraft tab has live search across ICAO24, registration, type and linked FR24 IDs.
+- Flights and Aircraft tables support column sorting; selection remains linked by stable FR24 ID/ICAO24 values in item data.
+- GitHub Actions run `49097466975`, commit `932cc05647df6906bc4ac437cf047bf3bd569920`: **177 tests passed**.
+- Windows build workflow for this revision is still in progress; no claim of packaged EXE success until smoke test completes.

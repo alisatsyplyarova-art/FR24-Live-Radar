@@ -37,24 +37,28 @@ class ApplicationCore:
         *,
         livefeed_service: Any | None = None,
         enrichment_service: Any | None = None,
+        maintenance_service: Any | None = None,
         event_bus: EventBus | None = None,
         closeables: Iterable[Any] = (),
         livefeed_idle_seconds: float = 0.5,
         enrichment_idle_seconds: float = 0.5,
+        maintenance_idle_seconds: float = 3600.0,
         error_backoff_seconds: float = 5.0,
     ) -> None:
-        if livefeed_service is None and enrichment_service is None:
+        if livefeed_service is None and enrichment_service is None and maintenance_service is None:
             raise ValueError("At least one worker service is required")
-        intervals = (livefeed_idle_seconds, enrichment_idle_seconds, error_backoff_seconds)
+        intervals = (livefeed_idle_seconds, enrichment_idle_seconds, maintenance_idle_seconds, error_backoff_seconds)
         if any(not math.isfinite(value) or value <= 0 for value in intervals):
             raise ValueError("Worker intervals must be finite and positive")
         self.livefeed_service = livefeed_service
         self.enrichment_service = enrichment_service
+        self.maintenance_service = maintenance_service
         self.event_bus = event_bus or EventBus()
         self.closeables = tuple(closeables)
         self._closeables_closed = False
         self.livefeed_idle_seconds = livefeed_idle_seconds
         self.enrichment_idle_seconds = enrichment_idle_seconds
+        self.maintenance_idle_seconds = maintenance_idle_seconds
         self.error_backoff_seconds = error_backoff_seconds
         self._state = ApplicationState.STOPPED
         self._lock = threading.RLock()
@@ -110,6 +114,8 @@ class ApplicationCore:
                 services.append(("livefeed", self.livefeed_service, self.livefeed_idle_seconds))
             if self.enrichment_service is not None:
                 services.append(("enrichment", self.enrichment_service, self.enrichment_idle_seconds))
+            if self.maintenance_service is not None:
+                services.append(("maintenance", self.maintenance_service, self.maintenance_idle_seconds))
             self._threads = {}
             self._stats = {}
             for name, service, idle_seconds in services:
@@ -139,8 +145,10 @@ class ApplicationCore:
                     stats["cycle_count"] += 1
                     stats["last_cycle_at"] = moment
                     stats["last_error"] = None
-                should_backoff = bool(getattr(result, "archive_failures", ())) or (
-                    getattr(result, "outcome", None) in {"retry", "error"}
+                should_backoff = (
+                    bool(getattr(result, "archive_failures", ()))
+                    or bool(getattr(result, "errors", ()))
+                    or getattr(result, "outcome", None) in {"retry", "error"}
                 )
                 wait_seconds = self.error_backoff_seconds if should_backoff or result is None else 0.0
                 if wait_seconds:

@@ -67,7 +67,7 @@ class LiveFeedExecutorTests(unittest.TestCase):
         self.assertEqual(transport.calls, 2)
 
     def test_transient_grpc_status_retries(self):
-        transient = b"\\x80" + len(b"grpc-status: 14\\r\\n").to_bytes(4, "big") + b"grpc-status: 14\\r\\n"
+        transient = b"\x80" + len(b"grpc-status: 14\r\n").to_bytes(4, "big") + b"grpc-status: 14\r\n"
         transport = FakeTransport([response(200, transient), response(200, grpc_success())])
         sleeps = []
         self.executor(transport, sleeps).fetch(

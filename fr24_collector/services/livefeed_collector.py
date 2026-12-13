@@ -65,6 +65,7 @@ class LiveFeedCollectorService:
         moment = self.clock()
         if moment.tzinfo is None or moment.utcoffset() is None:
             raise ValueError("Collector clock must return timezone-aware datetime")
+        moment = moment.astimezone(timezone.utc)
         area = self.scheduler.next_due(moment)
         if area is None:
             return None
@@ -118,13 +119,25 @@ class LiveFeedCollectorService:
         track_points_written = 0
         for identifier, feed in feeds_by_id.items():
             observation = adapt_livefeed_feed(feed, selected=identifier in selected_ids)
-            existing_flight = self.flight_repository.get_optional(identifier)
+            try:
+                existing_flight = self.flight_repository.get_optional(identifier)
+            except Exception as exc:
+                archive_failures.append(
+                    f"Flight {identifier} read: {type(exc).__name__}: {exc}"
+                )
+                continue
             flight = merge_flight(existing_flight, observation.flight) if existing_flight else observation.flight
 
             aircraft_to_save = None
             if observation.aircraft is not None:
                 if flight.aircraft_icao24 == observation.aircraft.icao24:
-                    existing_aircraft = self.aircraft_repository.get_optional(observation.aircraft.icao24)
+                    try:
+                        existing_aircraft = self.aircraft_repository.get_optional(observation.aircraft.icao24)
+                    except Exception as exc:
+                        archive_failures.append(
+                            f"Aircraft {observation.aircraft.icao24} read: {type(exc).__name__}: {exc}"
+                        )
+                        continue
                     aircraft_to_save = (
                         merge_aircraft(existing_aircraft, observation.aircraft)
                         if existing_aircraft else observation.aircraft
@@ -191,7 +204,7 @@ class LiveFeedCollectorService:
                 ))
                 event_failures.extend(f"CollectorDiagnostic {identifier}: {error}" for error in event_errors)
 
-        self.event_bus.publish(DomainEvent(
+        cycle_event_errors = self.event_bus.publish(DomainEvent(
             "LiveFeedCycleCompleted",
             entity_id=area.area_id,
             payload={
@@ -202,6 +215,7 @@ class LiveFeedCollectorService:
             },
             event_time=moment,
         ))
+        event_failures.extend(f"LiveFeedCycleCompleted: {error}" for error in cycle_event_errors)
         return LiveFeedCycleResult(
             area_id=area.area_id,
             flight_count=len(feeds_by_id),

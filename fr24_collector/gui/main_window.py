@@ -423,6 +423,87 @@ else:
             self._radar_areas.pop(row)
             self._refresh_radar_area_table()
 
+        @staticmethod
+        def _format_bytes(value: int) -> str:
+            amount = float(value)
+            for unit in ("B", "KB", "MB", "GB", "TB"):
+                if amount < 1024 or unit == "TB":
+                    return f"{amount:.1f} {unit}"
+                amount /= 1024
+            return f"{amount:.1f} TB"
+
+        def _preview_retention(self) -> None:
+            self._start_retention_task("preview")
+
+        def _apply_retention(self) -> None:
+            if self.runtime is None or self._retention_busy:
+                return
+            answer = QMessageBox.question(
+                self,
+                "Очистка архива треков",
+                "Будут удалены только устаревшие/лишние точки треков. "
+                "Исходные JSONL-файлы будут сохранены в backups/retention. Продолжить?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer == QMessageBox.StandardButton.Yes:
+                self._start_retention_task("apply")
+
+        def _start_retention_task(self, mode: str) -> None:
+            if self.runtime is None or self._retention_busy:
+                return
+            self._retention_busy = True
+            self.retention_preview_button.setEnabled(False)
+            self.retention_apply_button.setEnabled(False)
+            self.statusBar().showMessage("Выполняется анализ/очистка архива…")
+            callback = (
+                self.runtime.retention_manager.preview
+                if mode == "preview"
+                else self.runtime.retention_manager.apply
+            )
+            worker = _BackgroundTask(callback)
+            worker.signals.completed.connect(
+                lambda result, task_mode=mode: self._retention_completed(task_mode, result)
+            )
+            worker.signals.failed.connect(self._retention_failed)
+            self._retention_worker = worker
+            QThreadPool.globalInstance().start(worker)
+
+        def _retention_completed(self, mode: str, result) -> None:
+            self._retention_busy = False
+            enabled = self.runtime is not None
+            self.retention_preview_button.setEnabled(enabled)
+            self.retention_apply_button.setEnabled(enabled)
+            preview = result if mode == "preview" else result.preview
+            message = (
+                f"Размер до: {self._format_bytes(preview.total_before_bytes)}\n"
+                f"Размер после: {self._format_bytes(preview.total_after_bytes)}\n"
+                f"Освободится: {self._format_bytes(preview.bytes_reclaimable)}\n"
+                f"Точек к удалению: {preview.records_removed}\n"
+                f"Файлов к переписыванию: {preview.files_to_rewrite}\n"
+                f"Защищённых самолётов: {preview.protected_flights}"
+            )
+            if mode == "apply":
+                message += f"\nРезервных копий: {len(result.backup_paths)}"
+                if result.errors:
+                    message += "\nОшибки:\n" + "\n".join(result.errors)
+            if preview.warnings:
+                message += "\nПредупреждения:\n" + "\n".join(preview.warnings)
+            QMessageBox.information(
+                self,
+                "Предпросмотр очистки" if mode == "preview" else "Очистка архива завершена",
+                message,
+            )
+            self.statusBar().showMessage("Очистка архива завершена" if mode == "apply" else "Предпросмотр готов", 7000)
+
+        def _retention_failed(self, message: str) -> None:
+            self._retention_busy = False
+            enabled = self.runtime is not None
+            self.retention_preview_button.setEnabled(enabled)
+            self.retention_apply_button.setEnabled(enabled)
+            QMessageBox.warning(self, "Ошибка обслуживания архива", message)
+            self.statusBar().showMessage("Ошибка обслуживания архива", 7000)
+
         def _attach_runtime(self, runtime) -> None:
             self.runtime = runtime
             self.application_core = runtime.application_core

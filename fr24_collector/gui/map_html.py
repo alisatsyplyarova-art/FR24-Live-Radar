@@ -129,6 +129,12 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
       if (marker) map.setView(marker.getLatLng(), zoomLevel || Math.max(map.getZoom(), 8));
       highlightFlight(id);
     }},
+    centerOnCoordinates: function(latitude, longitude, zoomLevel) {{
+      if (!Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))) return;
+      const lat = Number(latitude), lon = Number(longitude);
+      if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return;
+      map.setView([lat, lon], zoomLevel || Math.max(map.getZoom(), 8), {{ animate: true }});
+    }},
     removeFlight: function(id) {{
       const marker = markers.get(String(id));
       if (marker) {{ map.removeLayer(marker); markers.delete(String(id)); }}
@@ -142,6 +148,11 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
     clearTrack: function() {{ if (trackLayer) map.removeLayer(trackLayer); trackLayer = null; }},
     getView: function() {{ return {{ center: map.getCenter(), zoom: map.getZoom() }}; }}
   }};
+  map.on('moveend zoomend', function() {{
+    if (!window.fr24Bridge) return;
+    const center = map.getCenter();
+    window.fr24Bridge.updateView(center.lat, center.lng, map.getZoom());
+  }});
 
   if (window.qt && window.qt.webChannelTransport && window.QWebChannel) {{
     new QWebChannel(qt.webChannelTransport, channel => {{ window.fr24Bridge = channel.objects.bridge; }});

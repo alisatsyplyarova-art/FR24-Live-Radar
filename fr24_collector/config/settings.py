@@ -67,7 +67,7 @@ def validate_settings(data: dict[str, Any]) -> dict[str, Any]:
         raise SettingsError("fr24 settings must be an object")
     interval = fr24.get("livefeed_interval_seconds", 10)
     timeout = fr24.get("timeout_seconds", 20)
-    if not isinstance(interval, (int, float)) or isinstance(interval, bool) or interval < 1:
+    if not isinstance(interval, (int, float)) or isinstance(interval, bool) or not math.isfinite(interval) or interval < 1:
         raise SettingsError("livefeed_interval_seconds must be >= 1")
     if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not math.isfinite(timeout) or timeout < 1:
         raise SettingsError("timeout_seconds must be finite and >= 1")
@@ -91,6 +91,12 @@ def validate_settings(data: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(area_id, str) or not area_id.strip() or area_id in seen_area_ids:
             raise SettingsError("Radar area IDs must be non-empty and unique")
         seen_area_ids.add(area_id)
+        if not isinstance(area.get("name"), str) or not area["name"].strip():
+            raise SettingsError(f"Radar area {area_id} requires a name")
+        if not isinstance(area.get("priority", 0), int) or isinstance(area.get("priority", 0), bool):
+            raise SettingsError(f"Radar area {area_id} priority must be an integer")
+        if not isinstance(area.get("enabled", True), bool):
+            raise SettingsError(f"Radar area {area_id} enabled must be boolean")
         numeric = (area.get("latitude"), area.get("longitude"), area.get("radius_km"), area.get("interval_seconds", interval))
         if any(not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) for value in numeric):
             raise SettingsError(f"Radar area {area_id} has invalid numeric values")

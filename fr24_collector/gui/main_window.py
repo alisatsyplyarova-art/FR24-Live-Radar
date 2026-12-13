@@ -101,6 +101,7 @@ else:
                 attribution=map_settings.get("attribution", "© OpenStreetMap contributors"),
                 center=tuple(map_settings.get("center", (40.0, 50.0))),
                 zoom=int(map_settings.get("zoom", 5)),
+                max_zoom=int(map_settings.get("max_zoom", 19)),
                 cache_directory=cache_dir,
                 cache_limit_mb=int(map_settings.get("tile_cache_limit_mb", 512)),
             )

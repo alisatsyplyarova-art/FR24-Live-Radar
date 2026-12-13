@@ -93,11 +93,13 @@
 
 ### Phase 7 — Flights and Aircraft
 - [x] Basic Flights and Aircraft tables with live event updates and selection.
-- [ ] Virtualized/model-view table as needed;
-- filters/sort/columns;
-- Flight detail/provenance;
-- Aircraft detail/images/linked flights;
-- identity conflict UI.
+- [x] Search Flights by FR24 ID, callsign, flight number, ICAO24, registration, type and route.
+- [x] Search Aircraft by ICAO24, registration, type and linked FR24 IDs.
+- [x] Column sorting foundation.
+- [ ] Virtualized/model-view table as needed; numeric-aware sorting and configurable columns.
+- [ ] Flight detail/provenance and prior-value conflict history.
+- [ ] Aircraft detail/images/linked flights.
+- [ ] Identity conflict UI.
 
 ### Phase 8 — History and Analysis
 - [x] Select Flight by FR24 ID/callsign/flight number and filter track by UTC date/time range.
@@ -159,7 +161,7 @@ A module is complete only when:
 - New branch `feature/fr24-collector-architecture` was created from `main`.
 - Architecture docs and development log are present in that branch.
 - Initial domain models, identity rules, lifecycle guards, provenance-aware merge, JSON settings, serializers, file repositories, track deduplication and unit tests have been added.
-- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test run `49097213902` for commit `bad7fe41376838ce500b302c5dd64582ebd58d24` succeeded (**177 tests**).
+- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test run `49097466975` for commit `932cc05647df6906bc4ac437cf047bf3bd569920` succeeded (**177 tests**).
 - GitHub Actions unittest workflow is active; run `49090202996` for commit `496fc08da75014a40c4b0b28a0acd30ac456b66c` passed.
 - Existing README describes an older lightweight radar and local collector; this new Collector architecture is a planned evolution/rebuild and does not imply that the old code already implements these designs.
 - Source code has now been added in the new `fr24_collector/` package; legacy root modules remain unchanged.
@@ -247,3 +249,10 @@ See [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for exact files, commits, test stat
 - Windows build workflow installs GUI dependencies, runs tests, packages one-file EXE, performs bounded GUI smoke launch and uploads artifact.
 - Unit CI: run `49097213902`, commit `bad7fe41376838ce500b302c5dd64582ebd58d24`, 177 tests passed.
 - Windows workflow run `49097213900` was still running at documentation time; packaging remains unverified until all steps complete.
+
+
+## 15. Flights/Aircraft table checkpoint — 2026-12-13
+
+- Basic live search and sortable table foundations are implemented for Flights and Aircraft; Radar remains an unfiltered live overview.
+- Search fields preserve identifier semantics; stable FR24 ID/ICAO24 values remain attached to table rows.
+- Verified CI: run `49097466975`, commit `932cc05647df6906bc4ac437cf047bf3bd569920`, 177 tests passed.

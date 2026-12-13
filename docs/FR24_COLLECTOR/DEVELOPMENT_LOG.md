@@ -21,11 +21,11 @@
 Добавлены:
 - `fr24_collector/core/models.py`: Aircraft, Flight, TrackPoint, FieldValue, enums, UTC/ICAO24 validation.
 - `fr24_collector/core/identity.py`: безопасная связь Flight→Aircraft только при совпадающем ICAO24; конфликт не объединяет сущности.
-- `fr24_collector/core/lifecycle.py`: ограниченные переходы Flight lifecycle; COMPLETED требует явного подтверждения.
+- `fr24_collector/core/lifecycle.py`: ограниченные переходы Flight lifecycle; COMPLETED требует явного подтверждения и фиксирует completed_at.\n- `fr24_collector/core/merge.py`: provenance-aware merge; источник-приоритет передаётся явно на уровне поля, конфликты сохраняются.
 - `fr24_collector/config/settings.py`: versioned JSON settings, validation, secret-key rejection, atomic save.
 - `config/settings.example.json`: безопасный пример настроек без секретов.
 - `fr24_collector/archive/json_store.py`: atomic JSON write, previous version backup, append/read JSONL with strict integrity checks.
-- `tests/test_domain_models.py`, `tests/test_settings.py`, `tests/test_archive_store.py`: стандартные unittest tests.
+- `tests/test_domain_models.py`, `tests/test_settings.py`, `tests/test_archive_store.py`, `tests/test_merge.py`: стандартные unittest tests.
 - `.github/workflows/fr24-collector-tests.yml`: запуск unittest на push в рабочую ветку и PR в main.
 
 ## Важные ограничения текущей реализации
@@ -43,7 +43,7 @@
 
 - Источники старого проекта просмотрены: `.gitignore`, `requirements.txt`, `model.py`, `feed_decoder.py`, `grpc_web.py`, `live_collector.py`, `track_export.py`.
 - Подтверждено, что существующий root-level код — исследовательский/старый collector; он оставлен без изменений.
-- Тесты локально не запускались в этой сессии. Не заявлять об их успешном прохождении до результата CI или фактического запуска.
+- GitHub Actions run #5 для commit `c5856f9d047ca60e2f1ad818dfb20d80daf260df` завершился успешно: job `unit-tests`, conclusion `success`.\n- Run: https://github.com/alisatsyplyarova-art/FR24-Live-Radar/actions/runs/49088906752\n- CI подтверждает прохождение текущих standard-library unittest. Локальный запуск в Windows в этой сессии не выполнялся.
 - Секретные HAR/cookies/runtime config не добавлялись.
 - `main` не изменялась.
 
@@ -56,3 +56,4 @@
 - проверки и их фактический результат;
 - известные ограничения;
 - следующий конкретный шаг.
+\n## Следующий этап\n\nРеализовать полноценные JSON сериализаторы и репозитории Aircraft/Flight, Track JSONL с дедупликацией и конфликтами, затем manifest/index rebuild и recovery. После этого — network transport и schedulers.\n

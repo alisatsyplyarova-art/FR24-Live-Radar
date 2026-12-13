@@ -151,3 +151,22 @@
 - `Aircraft`/`Flight` JSON serialization расширена для metadata ICAO24; добавлены round-trip тесты.
 - Проверка: GitHub Actions run `49091877819` для commit `eabf82b279f3a59ddf76088fe4cc3222e9c2ef73` завершился успешно (unit-test step success).
 - Ограничение: FlightDetails enrichment пока не адаптирован к доменной модели; расписание/EMS parsed из LiveFeed ExtraFlightInfo, но не все эти дополнительные поля ещё представлены в UI/export schema.
+
+## FlightDetails executor and domain enrichment — 2026-12-13
+
+- Добавлен `fr24_collector/network/flight_details_executor.py`: отдельный FlightDetails HTTP/gRPC executor использует общий RateLimiter/RetryManager, Retry-After, bounded retry, немедленную остановку на 401/403 и отдельный FlightNotFound path.
+- `fr24_collector/decoder/flight_details.py` строит typed FlightDetailsRequest и декодирует полный FlightDetailsResponse без generated-code runtime dependency; сохраняет AircraftInfo/images, ScheduleInfo, FlightProgress, ExtendedFlightInfo, FlightPlan, TrailPoint и PositionBuffer.
+- Проверяются gRPC trailer, единственный DATA frame, порядок trailer/data, сжатие, grpc-status, ICAO24 24-bit range и совпадение response FR24 ID с запрошенным.
+- `fr24_collector/decoder/flight_details_adapter.py` применяет enrichment к Flight/Aircraft, учитывает приоритеты полей, не даёт старым telemetry перезаписывать LiveFeed и не меняет ICAO24 при конфликте; создаёт точки из FlightTrail и PositionBuffer.
+- Добавлены тесты request serialization, full/partial response, not-found, malformed/mismatched identity, HTTP/gRPC retries и domain merge.
+- Проверки: GitHub Actions run `49092479595` (FlightDetails domain adapter) и run `49092302465` (executor) прошли.
+
+## LiveFeed application service — 2026-12-13
+
+- Добавлен `fr24_collector/services/livefeed_collector.py`: один вызов `run_once()` выбирает due RadarArea, строит protobuf request из HAR template, вызывает LiveFeedExecutor, декодирует обычные и selected feeds, объединяет их по FR24 ID, выполняет provenance-aware upsert и записывает Aircraft/Flight/TrackPoint через ArchiveWriter.
+- Ordinary и selected записи теперь объединяются, а не заменяют друг друга целиком; уникальные точки обеих версий сохраняются.
+- Существующие Flight/Aircraft читаются через `get_optional`; отсутствующий файл отличается от повреждённого. Повреждённый JSON не трактуется как пустой и не перезаписывается.
+- Network failure обновляет scheduler backoff и публикует LiveFeedCycleFailed; archive errors фиксируются отдельно, без ложного статуса сетевой ошибки.
+- Добавлены service tests: один цикл, selected/ordinary merge, track persistence, no due area, network failure, corrupt archive preservation.
+- Проверка: GitHub Actions run `49093004963`, commit `970ebe1dcfb5645bf174ee9d61ba357ad5f77a32`, unit tests success.
+- Ограничение: service предоставляет `run_once()`, но долгоживущий application loop, GUI lifecycle и остановка по событиям пока не подключены.

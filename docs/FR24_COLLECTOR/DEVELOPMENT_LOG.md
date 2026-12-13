@@ -87,10 +87,10 @@
 
 ## Latest branch checkpoint
 
-- Branch HEAD на момент записи: `8e7f92d6fe0df2b4b3c75c3b7161d1672ac64eb5`.
+- Branch HEAD на момент записи этого checkpoint: `d818deeb75b2a08bd74d9a0f5f5b0c14e42fd63f`.
 - `main` HEAD по последней проверке остался `495255c166e1046ed1bcc0ed8a5315ea07519c79`.
 - Новые исходники находятся в `fr24_collector/`, тесты — в `tests/`; legacy root modules не переписывались.
-- GitHub Actions run `49090455430` для commit `8e7f92d6fe0df2b4b3c75c3b7161d1672ac64eb5` завершился успешно: standard-library unit tests passed.
+- GitHub Actions run `49090455430` для commit `8e7f92d6fe0df2b4b3c75c3b7161d1672ac64eb5` завершился успешно: standard-library unit tests passed. Более поздние проверки перечислены в последующих разделах.
 - Два промежуточных commit с ошибкой IndentationError в `enrichment.py` и последующей неполной правкой не считаются успешными; исправление проверено последующим CI.
 
 ## Enrichment queue hardening — 2026-12-13
@@ -110,3 +110,12 @@
 - `TrackRepository.append()` автоматически вызывает recovery перед чтением и добавлением точки.
 - Добавлены тесты восстановления torn tail, сохранения оригинала, запрета исправления middle corruption и сквозного восстановления при append.
 - Проверка: GitHub Actions run `49090455430`, commit `8e7f92d6fe0df2b4b3c75c3b7161d1672ac64eb5`, success.
+
+## ArchiveWriter and decoder provenance — 2026-12-13
+
+- Added `fr24_collector/archive/writer.py`: one background writer thread, bounded queue, Future results, explicit `ArchiveBackpressureError`, flush and close lifecycle. Failed writes are surfaced through the corresponding Future; tasks are not silently dropped.
+- Added tests for persisted Aircraft/Flight/Track writes, flush/close, operation exceptions and bounded queue backpressure.
+- Fixed legacy `feed_decoder.build_track()`: `TrackPoint.source_frame` now receives `SourceRef.frame_index`, not `http_record_index`. Added regression test with deliberately different indexes.
+- Hardened `RadarArea` validation against NaN/Infinity and invalid retry delays.
+- Verification: GitHub Actions run `49090660810` for commit `d818deeb75b2a08bd74d9a0f5f5b0c14e42fd63f` passed; prior decoder/area commits also passed their unit-test runs.
+- Known limitation: ArchiveWriter currently serializes calls into existing file repositories; crash recovery for track JSONL is implemented, but full backup/restore, archive retention and cross-process file locking remain incomplete.

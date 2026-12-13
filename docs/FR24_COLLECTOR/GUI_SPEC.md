@@ -1,6 +1,6 @@
 # FR24 Collector — GUI specification
 
-Статус: проект интерфейса. Основной выбор пользователя — **онлайн-карта**. Технологический вариант Qt WebEngine + Leaflet предварительный, provider ещё не выбран.
+Статус: проект + базовая реализация GUI shell. Пользователь выбрал **онлайн-карту**. Реализовано Qt WebEngine + Leaflet; OpenStreetMap Standard — предварительный default provider, custom HTTPS tile URL настраивается. Окончательный provider остаётся настраиваемым.
 
 ## 1. Главное окно
 
@@ -52,9 +52,9 @@ Map layers:
 - provider/style selection;
 - tile cache size/clear.
 
-Map provider должен быть выбран после проверки terms, attribution, tile usage policy, rate limits, offline/cache rules и коммерческого использования. Не делать массовое скачивание tiles, если это запрещено provider policy.
+Для начального OpenStreetMap Standard provider проверена официальная tile usage policy: https://operations.osmfoundation.org/policies/tiles/. Реализация показывает attribution, использует отдельный стабильный User-Agent, ограничивает размер HTTP cache и не выполняет prefetch/bulk download. Публичный OSM tile service — best-effort, без SLA; для постоянной/масштабной или коммерческой эксплуатации пользователь может выбрать отдельный custom HTTPS provider.
 
-При offline доступны только закэшированные тайлы. Не обещать полноценную офлайн-карту.
+Offline доступны только те тайлы, которые браузерный HTTP cache сохранил согласно HTTP cache headers. Полноценная offline-карта не обещается.
 
 ## 4. Flights table
 
@@ -221,3 +221,12 @@ All settings are stored in config/settings.json (except credentials/secrets, whi
 - Long-running operations show progress and can be cancelled safely.
 - Errors show actionable category and log reference.
 - No placeholder values may be presented as real flight data.
+
+## 11. Реализованный GUI foundation (2026-12-13)
+
+- `fr24_collector/gui/main_window.py`: вкладки Radar, Flights, Aircraft, History, Analysis, Settings; Radar splitter с таблицей, online map и detail panel; event bridge from background workers.
+- `map_widget.py` + `map_html.py`: QtWebEngine + Leaflet, markers, selection, track overlay, custom HTTPS tile provider, persistent disk HTTP cache, visible attribution.
+- Settings UI: HAR file picker, radar areas CRUD, request interval/timeout, map provider/tile URL/cache, archive retention days/unlimited/max size.
+- `services/runtime.py`: runtime factory читает settings/HAR, строит scheduler, shared HTTP/2 transport/rate limiter/retry, persistent enrichment queue, archive repositories/writer and ApplicationCore. Cookie/Authorization из HAR отбрасываются.
+- Если HAR path или radar areas ещё не заданы, GUI открывается в configuration mode; после сохранения settings runtime создаётся автоматически.
+- History и Analysis пока placeholder; advanced filtering/sorting, detailed Aircraft/Flight provenance panels and Windows packaging pending.

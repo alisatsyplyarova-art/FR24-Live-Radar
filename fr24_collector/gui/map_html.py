@@ -1,0 +1,149 @@
+"""Safe Leaflet HTML generator; kept independent from the optional Qt GUI runtime."""
+from __future__ import annotations
+
+import html
+import json
+import math
+from urllib.parse import urlsplit
+
+
+DEFAULT_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+DEFAULT_ATTRIBUTION = "© OpenStreetMap contributors"
+
+
+class MapConfigurationError(ValueError):
+    pass
+
+
+def validate_tile_url(tile_url: str) -> str:
+    if not isinstance(tile_url, str) or not tile_url.strip():
+        raise MapConfigurationError("Map tile URL must not be empty")
+    value = tile_url.strip()
+    parsed = urlsplit(value)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise MapConfigurationError("Map tile URL must use HTTPS")
+    for token in ("{z}", "{x}", "{y}"):
+        if token not in value:
+            raise MapConfigurationError(f"Map tile URL is missing {token}")
+    remainder = value.replace("{z}", "").replace("{x}", "").replace("{y}", "")
+    if "{" in remainder or "}" in remainder:
+        raise MapConfigurationError("Unsupported placeholder in map tile URL")
+    return value
+
+
+def build_map_html(
+    *,
+    tile_url: str = DEFAULT_TILE_URL,
+    attribution: str = DEFAULT_ATTRIBUTION,
+    center: tuple[float, float] = (40.0, 50.0),
+    zoom: int = 5,
+    max_zoom: int = 19,
+) -> str:
+    url = validate_tile_url(tile_url)
+    if not isinstance(attribution, str) or not attribution.strip() or len(attribution) > 500:
+        raise MapConfigurationError("Map attribution must be non-empty and <= 500 characters")
+    if len(center) != 2 or any(not math.isfinite(float(value)) for value in center):
+        raise MapConfigurationError("Map center must contain two finite coordinates")
+    latitude, longitude = map(float, center)
+    if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
+        raise MapConfigurationError("Map center is outside geographic bounds")
+    if isinstance(zoom, bool) or not isinstance(zoom, int) or not 1 <= zoom <= max_zoom:
+        raise MapConfigurationError("Map zoom is outside allowed range")
+    if isinstance(max_zoom, bool) or not isinstance(max_zoom, int) or not 1 <= max_zoom <= 22:
+        raise MapConfigurationError("max_zoom must be an integer between 1 and 22")
+
+    tile_json = json.dumps(url, ensure_ascii=True)
+    attribution_json = json.dumps(html.escape(attribution.strip()), ensure_ascii=True)
+    center_json = json.dumps([latitude, longitude])
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+ integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background: #e8edf1; }}
+.leaflet-container {{ font-family: sans-serif; }}
+.leaflet-control-attribution {{ font-size: 10px; }}
+#map-error {{ display:none; position:absolute; z-index:1000; top:12px; left:50%; transform:translateX(-50%); padding:8px 12px; background:#fff; border:1px solid #c44; border-radius:6px; color:#922; }}
+</style>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+ integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+</head>
+<body>
+<div id="map"></div><div id="map-error">Map library could not be loaded. Check internet access.</div>
+<script>
+(function() {{
+  if (!window.L) {{ document.getElementById('map-error').style.display = 'block'; return; }}
+  const map = L.map('map', {{ preferCanvas: true, zoomControl: true }}).setView({center_json}, {zoom});
+  L.tileLayer({tile_json}, {{
+    maxZoom: {max_zoom},
+    attribution: {attribution_json},
+    updateWhenIdle: true,
+    keepBuffer: 2
+  }}).addTo(map);
+
+  const markers = new Map();
+  let selectedId = null;
+  let trackLayer = null;
+  function escapeHtml(value) {{
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[ch]));
+  }}
+  function styleFor(id) {{
+    const selected = String(id) === selectedId;
+    return {{ radius: selected ? 9 : 6, color: selected ? '#ffffff' : '#142d4e',
+      weight: selected ? 3 : 1.5, fillColor: selected ? '#f0a43a' : '#2c83d5',
+      fillOpacity: 0.95 }};
+  }}
+  function selectFlight(id) {{
+    selectedId = String(id);
+    markers.forEach((marker, key) => marker.setStyle(styleFor(key)));
+    if (window.fr24Bridge) window.fr24Bridge.selectFlight(selectedId);
+  }}
+  window.fr24Map = {{
+    updateFlights: function(items) {{
+      (items || []).forEach(flight => {{
+        if (flight.fr24_id == null || !Number.isFinite(Number(flight.latitude)) || !Number.isFinite(Number(flight.longitude))) return;
+        const id = String(flight.fr24_id);
+        const point = [Number(flight.latitude), Number(flight.longitude)];
+        let marker = markers.get(id);
+        if (!marker) {{
+          marker = L.circleMarker(point, styleFor(id)).addTo(map);
+          marker.on('click', () => selectFlight(id));
+          markers.set(id, marker);
+        }} else {{
+          marker.setLatLng(point);
+          marker.setStyle(styleFor(id));
+        }}
+        marker.bindTooltip(escapeHtml(flight.callsign || flight.flight_number || id));
+      }});
+    }},
+    selectFlight: selectFlight,
+    centerOnFlight: function(id, zoomLevel) {{
+      const marker = markers.get(String(id));
+      if (marker) map.setView(marker.getLatLng(), zoomLevel || Math.max(map.getZoom(), 8));
+      selectFlight(id);
+    }},
+    removeFlight: function(id) {{
+      const marker = markers.get(String(id));
+      if (marker) {{ map.removeLayer(marker); markers.delete(String(id)); }}
+    }},
+    setTrack: function(points) {{
+      if (trackLayer) map.removeLayer(trackLayer);
+      const valid = (points || []).filter(p => Number.isFinite(Number(p.latitude)) && Number.isFinite(Number(p.longitude)))
+        .map(p => [Number(p.latitude), Number(p.longitude)]);
+      if (valid.length > 1) trackLayer = L.polyline(valid, {{ color: '#e28b24', weight: 3, opacity: 0.9 }}).addTo(map);
+    }},
+    clearTrack: function() {{ if (trackLayer) map.removeLayer(trackLayer); trackLayer = null; }},
+    getView: function() {{ return {{ center: map.getCenter(), zoom: map.getZoom() }}; }}
+  }};
+
+  if (window.qt && window.qt.webChannelTransport && window.QWebChannel) {{
+    new QWebChannel(qt.webChannelTransport, channel => {{ window.fr24Bridge = channel.objects.bridge; }});
+  }}
+}})();
+</script>
+</body>
+</html>"""

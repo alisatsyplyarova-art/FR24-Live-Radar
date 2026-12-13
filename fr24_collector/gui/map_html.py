@@ -105,7 +105,7 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
   window.fr24Map = {{
     updateFlights: function(items) {{
       (items || []).forEach(flight => {{
-        if (flight.fr24_id == null || !Number.isFinite(Number(flight.latitude)) || !Number.isFinite(Number(flight.longitude))) return;
+        if (flight.fr24_id == null || flight.latitude == null || flight.longitude == null || !Number.isFinite(Number(flight.latitude)) || !Number.isFinite(Number(flight.longitude))) return;
         const id = String(flight.fr24_id);
         const point = [Number(flight.latitude), Number(flight.longitude)];
         let marker = markers.get(id);

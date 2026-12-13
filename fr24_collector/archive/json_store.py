@@ -191,3 +191,67 @@ def recover_jsonl_tail(
             if isinstance(exc, ArchiveError):
                 raise
             raise ArchiveError(f"JSONL recovery failed for {target}: {exc}") from exc
+
+
+def atomic_replace_bytes(
+    path: str | Path,
+    content: bytes,
+    *,
+    backup_path: str | Path | None = None,
+) -> Path | None:
+    """Atomically replace a binary/text file, optionally preserving a verified original."""
+    target = Path(path)
+    if not isinstance(content, bytes):
+        raise TypeError("content must be bytes")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    backup = Path(backup_path) if backup_path is not None else None
+    lock = _lock_for(target)
+    with lock:
+        temp_path: Path | None = None
+        backup_temp: Path | None = None
+        try:
+            fd, temp_name = tempfile.mkstemp(
+                prefix=target.name + ".",
+                suffix=".replace.tmp",
+                dir=target.parent,
+            )
+            temp_path = Path(temp_name)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(content)
+                stream.flush()
+                os.fsync(stream.fileno())
+            if temp_path.read_bytes() != content:
+                raise ArchiveError(f"Temporary replacement verification failed for {target}")
+
+            if backup is not None and target.exists():
+                backup.parent.mkdir(parents=True, exist_ok=True)
+                if backup.exists():
+                    raise ArchiveError(f"Backup path already exists: {backup}")
+                original = target.read_bytes()
+                original_hash = hashlib.sha256(original).digest()
+                backup_fd, backup_name = tempfile.mkstemp(
+                    prefix=backup.name + ".",
+                    suffix=".backup.tmp",
+                    dir=backup.parent,
+                )
+                backup_temp = Path(backup_name)
+                with os.fdopen(backup_fd, "wb") as stream:
+                    stream.write(original)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                if hashlib.sha256(backup_temp.read_bytes()).digest() != original_hash:
+                    raise ArchiveError(f"Original backup verification failed for {target}")
+                os.replace(backup_temp, backup)
+                backup_temp = None
+
+            os.replace(temp_path, target)
+            temp_path = None
+            return backup if backup is not None and backup.exists() else None
+        except Exception as exc:
+            if temp_path is not None:
+                temp_path.unlink(missing_ok=True)
+            if backup_temp is not None:
+                backup_temp.unlink(missing_ok=True)
+            if isinstance(exc, ArchiveError):
+                raise
+            raise ArchiveError(f"Atomic file replacement failed for {target}: {exc}") from exc

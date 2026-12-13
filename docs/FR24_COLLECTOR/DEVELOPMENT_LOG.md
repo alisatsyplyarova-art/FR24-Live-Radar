@@ -180,3 +180,13 @@
 - Добавлены тесты успешного обогащения, not-found, gRPC retry, transport retry, ICAO conflict и записи треков.
 - Проверка: GitHub Actions run `49093246098`, commit `97c088b4980c0fde33531b2670683d3a10f22cbe`, завершился success; unit-test step passed.
 - Ограничение: service предоставляет `run_once()`; постоянный worker loop, shutdown coordination и автоматический сбор кандидатов из LiveFeed service пока не соединены в ApplicationCore.
+
+## ApplicationCore lifecycle — 2026-12-13
+
+- Добавлен `fr24_collector/core/application.py`: запускает независимые LiveFeed и FlightDetails worker threads, управляет состояниями STARTING/RUNNING/STOPPING/STOPPED/ERROR, polling, error backoff и worker diagnostics.
+- Graceful stop устанавливает stop event, ожидает завершения активных `run_once()` вызовов и только после остановки worker threads закрывает переданные resources (например ArchiveWriter и HTTP transport).
+- При истечении stop timeout состояние остаётся STOPPING; ресурсы не закрываются под работающими потоками. Повторный stop может завершить shutdown после возврата активного запроса.
+- ApplicationCore публикует события изменения состояния и WorkerError; ошибки одного цикла не завершают worker loop.
+- Добавлены тесты старта/остановки, повторного запуска без закрываемых ресурсов, восстановления после ошибки, timeout и закрытия ресурсов.
+- Проверка: GitHub Actions run `49093532543`, commit `7cd345e3cec3dc55705bf91c8d69808c62bfe696`, success.
+- Ограничение: ApplicationCore принимает уже сконфигурированные сервисы и closeables; создание сервисов из settings/HAR и GUI lifecycle ещё не подключены.

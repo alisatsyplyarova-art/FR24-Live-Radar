@@ -21,10 +21,13 @@
 Добавлены:
 - `fr24_collector/core/models.py`: Aircraft, Flight, TrackPoint, FieldValue, enums, UTC/ICAO24 validation.
 - `fr24_collector/core/identity.py`: безопасная связь Flight→Aircraft только при совпадающем ICAO24; конфликт не объединяет сущности.
-- `fr24_collector/core/lifecycle.py`: ограниченные переходы Flight lifecycle; COMPLETED требует явного подтверждения и фиксирует completed_at.\n- `fr24_collector/core/merge.py`: provenance-aware merge; источник-приоритет передаётся явно на уровне поля, конфликты сохраняются.
+- `fr24_collector/core/lifecycle.py`: ограниченные переходы Flight lifecycle; COMPLETED требует явного подтверждения и фиксирует completed_at.
+- `fr24_collector/core/merge.py`: provenance-aware merge; источник-приоритет передаётся явно на уровне поля, конфликты сохраняются.
 - `fr24_collector/config/settings.py`: versioned JSON settings, validation, secret-key rejection, atomic save.
 - `config/settings.example.json`: безопасный пример настроек без секретов.
-- `fr24_collector/archive/json_store.py`: atomic JSON write, previous version backup, append/read JSONL with strict integrity checks.\n- `fr24_collector/archive/serialization.py`: schema v1 serialization/deserialization for Aircraft, Flight, TrackPoint and FieldValue metadata.\n- `fr24_collector/archive/repositories.py`: file-backed Aircraft/Flight repositories and append-only TrackRepository with timestamp deduplication and separate conflict JSONL.
+- `fr24_collector/archive/json_store.py`: atomic JSON write, previous version backup, append/read JSONL with strict integrity checks.
+- `fr24_collector/archive/serialization.py`: schema v1 serialization/deserialization for Aircraft, Flight, TrackPoint and FieldValue metadata.
+- `fr24_collector/archive/repositories.py`: file-backed Aircraft/Flight repositories and append-only TrackRepository with timestamp deduplication and separate conflict JSONL.
 - `tests/`: unit tests моделей, identity/lifecycle/merge, settings, JSON/JSONL repositories, manifest/index rebuild, network policies, radar area scheduling, enrichment queue, gRPC trailers and LiveFeed orchestration.
 - `.github/workflows/fr24-collector-tests.yml`: запуск unittest на push в рабочую ветку и PR в main.
 
@@ -43,7 +46,13 @@
 
 - Источники старого проекта просмотрены: `.gitignore`, `requirements.txt`, `model.py`, `feed_decoder.py`, `grpc_web.py`, `live_collector.py`, `track_export.py`.
 - Подтверждено, что существующий root-level код — исследовательский/старый collector; он оставлен без изменений.
-- GitHub Actions run #5 для commit `c5856f9d047ca60e2f1ad818dfb20d80daf260df` завершился успешно: job `unit-tests`, conclusion `success`.\n- CI для commit `a17d9af233bc0546319f88d23bf0d33b7b1e3e41` завершился успешно.\n- CI для commit `130ac766bff3cc5702655be313ef4e3df4ff0970` прошёл шаг `Run standard-library unit tests` успешно.\n- CI для commit `037a56ec9fd85bf1a85ab0305c547aee78381543` прошёл шаг `Run standard-library unit tests` успешно; все шаги job завершены успешно при последней проверке.\n- При добавлении transient gRPC retry fixture два промежуточных CI запуска выявили некорректно экранированный тестовый байт; fixture исправлена явным `bytes([0x80])`. Финальный CI для commit `e2422ec4eac36b899b5365164e45d56274728d73` прошёл unit-test step успешно.\n- Run: https://github.com/alisatsyplyarova-art/FR24-Live-Radar/actions/runs/49088906752\n- CI подтверждает прохождение текущих standard-library unittest. Локальный запуск в Windows в этой сессии не выполнялся.
+- GitHub Actions run #5 для commit `c5856f9d047ca60e2f1ad818dfb20d80daf260df` завершился успешно: job `unit-tests`, conclusion `success`.
+- CI для commit `a17d9af233bc0546319f88d23bf0d33b7b1e3e41` завершился успешно.
+- CI для commit `130ac766bff3cc5702655be313ef4e3df4ff0970` прошёл шаг `Run standard-library unit tests` успешно.
+- CI для commit `037a56ec9fd85bf1a85ab0305c547aee78381543` прошёл шаг `Run standard-library unit tests` успешно; все шаги job завершены успешно при последней проверке.
+- При добавлении transient gRPC retry fixture два промежуточных CI запуска выявили некорректно экранированный тестовый байт; fixture исправлена явным `bytes([0x80])`. Финальный CI для commit `e2422ec4eac36b899b5365164e45d56274728d73` прошёл unit-test step успешно.
+- Run: https://github.com/alisatsyplyarova-art/FR24-Live-Radar/actions/runs/49088906752
+- CI подтверждает прохождение текущих standard-library unittest. Локальный запуск в Windows в этой сессии не выполнялся.
 - Секретные HAR/cookies/runtime config не добавлялись.
 - `main` не изменялась.
 
@@ -56,4 +65,38 @@
 - проверки и их фактический результат;
 - известные ограничения;
 - следующий конкретный шаг.
-\n## Следующий этап\n\nСледующий этап: устойчивость архива (crash recovery/quarantine, ArchiveWriter/backpressure), затем полноценные LiveFeed/FlightDetails schedulers и интеграция transport с decoder.\n\n## Network foundation — ограничения\n\n- HTTP/2 transport реализован, но ещё не соединён с HAR template loader и FR24 request orchestration.\n- RateLimiter пока задаёт общий минимальный интервал, не token-bucket и не динамический budget.\n- Radar area scheduler выбирает due area; геометрическое объединение/разделение зон пока не реализовано.\n- Enrichment queue и её persistence пока не реализованы.\n- HTTP response status и gRPC trailer должны проверяться вызывающим orchestration layer; transport сам не объявляет RPC успешным.\n\n## Текущие ограничения сетевой интеграции\n\n- LiveFeedExecutor принимает уже сформированные URL/body/headers; безопасная загрузка HAR template и построение body для конкретной RadarArea ещё не реализованы.\n- gRPC-Web compressed data frames явно отклоняются, пока декомпрессия не исследована и не протестирована.\n- Decoder bridge возвращает legacy Feed/FeedResponse; не связывает их с доменными Aircraft/Flight, поскольку соответствие внутреннего Feed ID с ICAO24/FR24 ID нельзя предполагать.\n- EnrichmentQueue пока in-memory; persistent queue, leases и восстановление после restart ещё впереди.\n\n## Latest branch checkpoint\n\n- Branch HEAD: `9e58822362d19e57e4b101fe8aa98ab47f702334`.\n- `main` HEAD по последней проверке остался `495255c166e1046ed1bcc0ed8a5315ea07519c79`.\n- В дереве ветки 76 entries; новая папка `fr24_collector/`, тесты и документация находятся отдельно от legacy root modules.\n- Тесты GitHub Actions прошли на последнем проверенном commit.\n
+
+## Следующий этап
+
+Следующий этап: устойчивость архива (crash recovery/quarantine, ArchiveWriter/backpressure), затем полноценные LiveFeed/FlightDetails schedulers и интеграция transport с decoder.
+
+## Network foundation — ограничения
+
+- HTTP/2 transport реализован, но ещё не соединён с HAR template loader и FR24 request orchestration.
+- RateLimiter пока задаёт общий минимальный интервал, не token-bucket и не динамический budget.
+- Radar area scheduler выбирает due area; геометрическое объединение/разделение зон пока не реализовано.
+- EnrichmentQueue реализована только в памяти; persistent queue, lease recovery и восстановление после restart ещё не реализованы.
+- HTTP response status и gRPC trailer должны проверяться вызывающим orchestration layer; transport сам не объявляет RPC успешным.
+
+## Текущие ограничения сетевой интеграции
+
+- LiveFeedExecutor пока получает URL/body/headers извне; загрузчик HAR и построитель body для RadarArea реализованы отдельно, но их end-to-end wiring в scheduler ещё не завершён.
+- gRPC-Web compressed data frames явно отклоняются, пока декомпрессия не исследована и не протестирована.
+- Decoder bridge возвращает legacy Feed/FeedResponse; не связывает их с доменными Aircraft/Flight, поскольку соответствие внутреннего Feed ID с ICAO24/FR24 ID нельзя предполагать.
+- EnrichmentQueue пока in-memory; persistent queue, leases и восстановление после restart ещё впереди.
+
+## Latest branch checkpoint
+
+- Branch HEAD на момент записи: `496fc08da75014a40c4b0b28a0acd30ac456b66c`.
+- `main` HEAD по последней проверке остался `495255c166e1046ed1bcc0ed8a5315ea07519c79`.
+- Новые исходники находятся в `fr24_collector/`, тесты — в `tests/`; legacy root modules не переписывались.
+- GitHub Actions run `49090202996` для commit `496fc08da75014a40c4b0b28a0acd30ac456b66c` завершился успешно: standard-library unit tests passed.
+- Два промежуточных commit с ошибкой IndentationError в `enrichment.py` и последующей неполной правкой не считаются успешными; исправление проверено последующим CI.
+
+## Enrichment queue hardening — 2026-12-13
+
+- Исправлено устаревшее heap entry: при повторной постановке того же FR24 ID старый priority entry больше не может захватить новое задание.
+- Отложенное задание с будущим `next_attempt_at` больше не блокирует готовые задания меньшего приоритета.
+- TTL проверяются на конечность и неотрицательность.
+- Добавлены регрессионные тесты для stale priority entries, delayed jobs и negative TTL.
+- Проверка: GitHub Actions run `49090202996`, commit `496fc08da75014a40c4b0b28a0acd30ac456b66c`, success.

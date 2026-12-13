@@ -1,0 +1,1 @@
+"""Protocol decoder integration adapters."""

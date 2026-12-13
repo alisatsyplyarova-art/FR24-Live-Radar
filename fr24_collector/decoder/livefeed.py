@@ -25,6 +25,8 @@ class DecodedLiveFeed:
     selected_feeds: tuple[Feed, ...]
     request_index: int
     grpc_status: int
+    capture_path: str | None = None
+    capture_error: str | None = None
 
 
 def decode_livefeed_body(body: bytes, request_index: int) -> DecodedLiveFeed:

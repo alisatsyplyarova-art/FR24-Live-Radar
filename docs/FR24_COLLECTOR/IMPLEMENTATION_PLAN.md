@@ -77,7 +77,7 @@
 - [x] Track retention preview and configurable cleanup (days/unlimited + size cap; active/protected flights preserved).
 - [x] Backup-first atomic JSONL rewrite to quarantine/retention backup area.
 - [x] Daily maintenance worker; scheduled deletion is explicit opt-in and defaults off; manual preview/confirm/apply available in GUI.
-- [x] Separate raw capture retention policy (days/unlimited); only verified processed BIN files are eligible.
+- [x] Separate raw capture retention policy (days/unlimited + independent maximum-size GB); only verified processed BIN files are eligible.
 - [ ] Backup retention/pruning policy.
 - [ ] Crash/recovery tests.
 
@@ -161,7 +161,7 @@ A module is complete only when:
 - New branch `feature/fr24-collector-architecture` was created from `main`.
 - Architecture docs and development log are present in that branch.
 - Initial domain models, identity rules, lifecycle guards, provenance-aware merge, JSON settings, serializers, file repositories, track deduplication and unit tests have been added.
-- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test run `49097466975` for commit `932cc05647df6906bc4ac437cf047bf3bd569920` succeeded (**177 tests**).
+- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test run `49097804922` for commit `9bde437c208b808cccf319a60074c2615e84ae78` succeeded (**178 tests**).
 - GitHub Actions unittest workflow is active; run `49090202996` for commit `496fc08da75014a40c4b0b28a0acd30ac456b66c` passed.
 - Existing README describes an older lightweight radar and local collector; this new Collector architecture is a planned evolution/rebuild and does not imply that the old code already implements these designs.
 - Source code has now been added in the new `fr24_collector/` package; legacy root modules remain unchanged.
@@ -256,3 +256,10 @@ See [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for exact files, commits, test stat
 - Basic live search and sortable table foundations are implemented for Flights and Aircraft; Radar remains an unfiltered live overview.
 - Search fields preserve identifier semantics; stable FR24 ID/ICAO24 values remain attached to table rows.
 - Verified CI: run `49097466975`, commit `932cc05647df6906bc4ac437cf047bf3bd569920`, 177 tests passed.
+
+
+## 16. Raw capture size policy checkpoint — 2026-12-13
+
+- Raw capture retention has its own days/unlimited and max-size controls; default maximum is 5 GB.
+- Only processed captures with verified content hash are eligible for age/size pruning; pending/failed/unknown captures are protected.
+- Verified CI: run `49097804922`, commit `9bde437c208b808cccf319a60074c2615e84ae78`, 178 tests passed.

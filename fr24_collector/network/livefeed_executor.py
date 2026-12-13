@@ -1,8 +1,7 @@
 """One-shot LiveFeed request orchestration with bounded retry and decode checks.
 
-Request body construction is injected. This keeps HAR parsing and radar-area
-protobuf mutation out of the transport layer until the local template has
-been independently validated for the selected area.
+HAR loading and protobuf area-body construction are handled by the request
+builder; this executor owns transport, rate limiting, retries and decoding.
 """
 from __future__ import annotations
 

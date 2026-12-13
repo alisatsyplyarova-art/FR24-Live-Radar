@@ -24,6 +24,10 @@ class AircraftRepository:
     def get(self, icao24: str) -> Aircraft:
         return aircraft_from_dict(read_json(self.directory / f"{icao24.strip().upper()}.json"))
 
+    def get_optional(self, icao24: str) -> Aircraft | None:
+        path = self.directory / f"{icao24.strip().upper()}.json"
+        return aircraft_from_dict(read_json(path)) if path.exists() else None
+
 
 class FlightRepository:
     def __init__(self, root: str | Path):
@@ -36,6 +40,10 @@ class FlightRepository:
 
     def get(self, fr24_id: str) -> Flight:
         return flight_from_dict(read_json(self.directory / f"{str(fr24_id).strip()}.json"))
+
+    def get_optional(self, fr24_id: str) -> Flight | None:
+        path = self.directory / f"{str(fr24_id).strip()}.json"
+        return flight_from_dict(read_json(path)) if path.exists() else None
 
 
 class TrackRepository:

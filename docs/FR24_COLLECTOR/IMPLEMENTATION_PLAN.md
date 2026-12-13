@@ -139,7 +139,7 @@ A module is complete only when:
 - New branch `feature/fr24-collector-architecture` was created from `main`.
 - Architecture docs and development log are present in that branch.
 - Initial domain models, identity rules, lifecycle guards, provenance-aware merge, JSON settings, serializers, file repositories, track deduplication and unit tests have been added.
-- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test step for commit `0d60aa7a` succeeded.
+- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test step for commit `f1368b96e4a931e0d9aa9c274fcc07e273a9a7b2` succeeded.
 - GitHub Actions unittest workflow is active; run `49090202996` for commit `496fc08da75014a40c4b0b28a0acd30ac456b66c` passed.
 - Existing README describes an older lightweight radar and local collector; this new Collector architecture is a planned evolution/rebuild and does not imply that the old code already implements these designs.
 - Source code has now been added in the new `fr24_collector/` package; legacy root modules remain unchanged.

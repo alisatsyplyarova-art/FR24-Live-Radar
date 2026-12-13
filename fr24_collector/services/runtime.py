@@ -7,6 +7,7 @@ from typing import Callable, Any
 
 from ..archive.backup import BackupManager
 from ..archive.capture_store import RawCaptureStore
+from ..archive.capture_retention import RawCaptureRetentionManager, RawCaptureRetentionPolicy
 from ..archive.enrichment_queue_store import EnrichmentQueueStore
 from ..archive.repositories import AircraftRepository, FlightRepository, TrackRepository
 from ..archive.retention import TrackRetentionManager, TrackRetentionPolicy
@@ -45,6 +46,7 @@ class CollectorRuntime:
     maintenance_service: ArchiveMaintenanceService
     backup_manager: BackupManager
     capture_store: RawCaptureStore
+    raw_capture_retention_manager: RawCaptureRetentionManager
 
 
 def create_runtime(
@@ -108,6 +110,7 @@ def create_runtime(
         aircraft_repository = AircraftRepository(archive_root)
         flight_repository = FlightRepository(archive_root)
         track_repository = TrackRepository(archive_root)
+        capture_store = RawCaptureStore(root / "captures")
         archive_settings = settings.get("archive", {})
         retention_days = (
             None if archive_settings.get("track_retention_unlimited", False)
@@ -126,8 +129,17 @@ def create_runtime(
             root=archive_root,
             policy=retention_policy,
         )
+        raw_capture_days = (
+            None if archive_settings.get("raw_capture_retention_unlimited", False)
+            else int(archive_settings.get("raw_capture_retention_days", 14))
+        )
+        raw_capture_retention_manager = RawCaptureRetentionManager(
+            capture_store=capture_store,
+            policy=RawCaptureRetentionPolicy(max_age_days=raw_capture_days),
+        )
         maintenance_service = ArchiveMaintenanceService(
             retention_manager,
+            raw_capture_manager=raw_capture_retention_manager,
             auto_cleanup_enabled=bool(archive_settings.get("auto_cleanup_enabled", False)),
         )
         writer = ArchiveWriter(
@@ -144,12 +156,12 @@ def create_runtime(
             har_path=har_file,
         )
         scheduler = LiveFeedScheduler(areas)
-        capture_store = RawCaptureStore(root / "captures")
         livefeed_executor = LiveFeedExecutor(
             transport,
             rate_limiter=rate_limiter,
             retry_manager=retry_manager,
             capture_store=capture_store,
+            raw_capture_retention_manager=raw_capture_retention_manager,
         )
         enrichment_service = None
         queue = None

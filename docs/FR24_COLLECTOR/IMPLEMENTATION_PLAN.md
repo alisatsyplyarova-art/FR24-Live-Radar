@@ -72,8 +72,11 @@
 - [ ] Dedicated quarantine/review workflow for middle-corruption files.
 - [x] ArchiveWriter bounded queue/backpressure and worker lifecycle foundation.
 - [x] Track JSONL torn-tail recovery with verified original copy.
-- [ ] Backup/restore integrity workflow.
-- [ ] Retention preview and configurable cleanup.
+- [ ] Full backup/restore integrity workflow.
+- [x] Track retention preview and configurable cleanup (days/unlimited + size cap; active/protected flights preserved).
+- [x] Backup-first atomic JSONL rewrite to quarantine/retention backup area.
+- [x] Daily maintenance worker; scheduled deletion is explicit opt-in and defaults off; manual preview/confirm/apply available in GUI.
+- [ ] Raw capture and backup retention policies.
 - [ ] Crash/recovery tests.
 
 ### Phase 6 — GUI shell and Radar
@@ -105,9 +108,11 @@
 - [x] FR24 HAR path selection and radar-area configuration UI with JSON persistence.
 - [x] Map provider/tile URL/attribution/cache/max zoom settings.
 - [x] Track archive retention days/unlimited/max size controls.
+- [x] Manual retention preview and confirmation before track cleanup.
+- [x] Explicit opt-in setting for daily scheduled cleanup (default disabled).
 - [ ] Remaining settings pages (network, enrichment, backups, GUI, logs).
 - [ ] Network/collector diagnostics view.
-- [ ] Archive/backup controls.
+- [ ] Full backup/restore controls.
 - [ ] Log viewer.
 
 ### Phase 10 — Integration, packaging, release
@@ -148,7 +153,7 @@ A module is complete only when:
 - New branch `feature/fr24-collector-architecture` was created from `main`.
 - Architecture docs and development log are present in that branch.
 - Initial domain models, identity rules, lifecycle guards, provenance-aware merge, JSON settings, serializers, file repositories, track deduplication and unit tests have been added.
-- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test step for commit `b82b480e962d407e7671e5f9b5e1ce16adda79a4` succeeded (145 tests).
+- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test run `49095346686` for commit `cf52ff1f32ea7c0365b630703c78ec296b39193b` succeeded (**157 tests**).
 - GitHub Actions unittest workflow is active; run `49090202996` for commit `496fc08da75014a40c4b0b28a0acd30ac456b66c` passed.
 - Existing README describes an older lightweight radar and local collector; this new Collector architecture is a planned evolution/rebuild and does not imply that the old code already implements these designs.
 - Source code has now been added in the new `fr24_collector/` package; legacy root modules remain unchanged.
@@ -187,3 +192,11 @@ See [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for exact files, commits, test stat
 - Runtime factory and GUI startup wiring exist in `fr24_collector/services/runtime.py` and `fr24_collector/gui/`.
 - Current branch includes the first runnable application shell and configuration screens, but no Windows manual validation or EXE packaging has been performed.
 - The last CI failure was traced to an attribution serialization expectation in `test_map_html`; code fix commit `a05270d811bad011a2d3432ff1c7805cfc7e3ea3` uses `ensure_ascii=False`. Verify the new workflow run before marking the regression resolved.
+
+
+## 10. Retention checkpoint — 2026-12-13
+
+- Track-only retention is implemented with preview, active/protected-flight preservation, max-size pruning, corrupt-file skip, original backup and atomic replacement.
+- Scheduled cleanup is disabled by default. User must explicitly enable daily automatic cleanup; manual cleanup always requires preview and confirmation.
+- The max-size cap currently applies to Track JSONL total, not all archive subfolders. Raw captures and backup retention are separate future work.
+- Verified CI: run `49095346686`, commit `cf52ff1f32ea7c0365b630703c78ec296b39193b`, 157 tests passed.

@@ -84,6 +84,9 @@ class RuntimeFactoryTests(unittest.TestCase):
             self.assertEqual(len(transports), 1)
             self.assertIsNotNone(runtime.application_core.livefeed_service)
             self.assertIsNotNone(runtime.application_core.enrichment_service)
+            self.assertEqual(runtime.aircraft_repository.directory, runtime.root / "archive" / "aircraft")
+            self.assertEqual(runtime.flight_repository.directory, runtime.root / "archive" / "flights")
+            self.assertEqual(runtime.track_repository.directory, runtime.root / "archive" / "tracks")
             service = runtime.application_core.livefeed_service
             self.assertNotIn("Cookie", service.headers)
             self.assertNotIn("Authorization", service.headers)

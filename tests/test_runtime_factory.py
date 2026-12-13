@@ -1,0 +1,114 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from fr24_collector.config.settings import DEFAULT_SETTINGS, save_settings
+from fr24_collector.network.har_template import LIVEFEED_URL
+from fr24_collector.services.runtime import RuntimeConfigurationError, create_runtime
+from protobuf_parser import encode_varint
+from fr24_collector.network.har_template import HarTemplateError
+
+
+def length_field(number, payload):
+    return encode_varint((number << 3) | 2) + encode_varint(len(payload)) + payload
+
+
+def fixed32_field(number, value):
+    import struct
+    return encode_varint((number << 3) | 5) + struct.pack("<f", value)
+
+
+def request_template():
+    bounds = b"".join(fixed32_field(number, value) for number, value in (
+        (1, 50.0), (2, 30.0), (3, 40.0), (4, 60.0),
+    ))
+    payload = length_field(1, bounds)
+    return bytes([0]) + len(payload).to_bytes(4, "big") + payload
+
+
+class FakeTransport:
+    def __init__(self, timeout):
+        self.timeout = timeout
+        self.closed = False
+    def post(self, url, body, headers):
+        raise AssertionError("Runtime test must not send network requests")
+    def close(self):
+        self.closed = True
+
+
+class RuntimeFactoryTests(unittest.TestCase):
+    def make_settings(self, root, *, with_area=True):
+        har_path = root / "capture.har"
+        headers = [
+            {"name": "content-type", "value": "application/grpc-web+proto"},
+            {"name": "Cookie", "value": "do-not-retain"},
+            {"name": "Authorization", "value": "do-not-retain"},
+        ]
+        har = {"log": {"entries": [{
+            "request": {
+                "url": LIVEFEED_URL,
+                "method": "POST",
+                "postData": {"text": request_template().decode("latin1")},
+                "headers": headers,
+            }
+        }]}}
+        har_path.write_text(json.dumps(har), encoding="utf-8")
+        settings = json.loads(json.dumps(DEFAULT_SETTINGS))
+        settings["fr24"]["har_path"] = str(har_path)
+        if with_area:
+            settings["radar"]["areas"] = [{
+                "area_id": "main",
+                "name": "Main radar",
+                "latitude": 40,
+                "longitude": 50,
+                "radius_km": 100,
+                "interval_seconds": 10,
+                "priority": 1,
+                "enabled": True,
+            }]
+        path = root / "FR24Collector" / "config" / "settings.json"
+        save_settings(path, settings)
+        return path
+
+    def test_builds_runtime_and_closes_resources_before_first_start(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_settings(Path(directory))
+            transports = []
+            def factory(timeout):
+                transport = FakeTransport(timeout)
+                transports.append(transport)
+                return transport
+
+            runtime = create_runtime(path, transport_factory=factory)
+            self.assertEqual(len(transports), 1)
+            self.assertIsNotNone(runtime.application_core.livefeed_service)
+            self.assertIsNotNone(runtime.application_core.enrichment_service)
+            service = runtime.application_core.livefeed_service
+            self.assertNotIn("Cookie", service.headers)
+            self.assertNotIn("Authorization", service.headers)
+            self.assertIn("content-type", {key.lower() for key in service.headers})
+            self.assertTrue(runtime.application_core.stop(timeout=2))
+            self.assertTrue(transports[0].closed)
+
+    def test_missing_har_or_radar_area_prevents_runtime_creation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = self.make_settings(root, with_area=False)
+            with self.assertRaises(RuntimeConfigurationError):
+                create_runtime(path, transport_factory=FakeTransport)
+
+    def test_enrichment_can_be_disabled(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_settings(Path(directory))
+            from fr24_collector.config.settings import load_settings
+            settings = load_settings(path)
+            settings["enrichment"]["enabled"] = False
+            save_settings(path, settings)
+            runtime = create_runtime(path, transport_factory=FakeTransport)
+            self.assertIsNone(runtime.application_core.enrichment_service)
+            self.assertTrue(runtime.application_core.stop(timeout=2))
+
+
+if __name__ == "__main__":
+    unittest.main()

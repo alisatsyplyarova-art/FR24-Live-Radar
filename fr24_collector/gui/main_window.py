@@ -1,7 +1,9 @@
 """New FR24 Collector desktop interface."""
 from __future__ import annotations
 
+import csv
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -12,9 +14,9 @@ from .map_widget import MapWidget
 
 
 try:
-    from PySide6.QtCore import QObject, QRunnable, QThreadPool, Qt, Signal, Slot
+    from PySide6.QtCore import QDateTime, QObject, QRunnable, QThread, QThreadPool, QTimer, Qt, Signal, Slot
     from PySide6.QtWidgets import (
-        QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
+        QAbstractItemView, QCheckBox, QComboBox, QDateTimeEdit, QDoubleSpinBox, QFileDialog,
         QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow,
         QMessageBox, QPushButton, QSpinBox, QSplitter, QTabWidget, QTableWidget,
         QTableWidgetItem,
@@ -84,6 +86,8 @@ else:
             self._backup_busy = False
             self._backup_worker = None
             self._last_retention_preview = None
+            self._history_points = []
+            self._history_play_index = 0
             self._relay = _EventRelay(self)
             self._relay.received.connect(self._on_event)
             self._unsubscribe = self.event_bus.subscribe("*", self._relay.received.emit)
@@ -95,7 +99,7 @@ else:
             self._build_radar_tab()
             self._build_flights_tab()
             self._build_aircraft_tab()
-            self._build_placeholder_tab("История", "Архив треков и воспроизведение будут подключены следующим этапом.")
+            self._build_history_tab()
             self._build_placeholder_tab("Анализ", "Статистика и аналитические инструменты будут подключены следующим этапом.")
             self._build_settings_tab()
             self._load_initial_archive()
@@ -112,6 +116,7 @@ else:
                     for flight in self.flight_repository.list_all():
                         self._flights[flight.fr24_id] = self._flight_payload(flight)
                     self._refresh_flight_views()
+                    self._refresh_history_flights()
                 except Exception as exc:
                     self.statusBar().showMessage(f"Ошибка чтения архива рейсов: {exc}")
             if self.aircraft_repository is not None:
@@ -219,6 +224,237 @@ else:
             label.setWordWrap(True)
             layout.addWidget(label)
             self.tabs.addTab(tab, title)
+
+        def _build_history_tab(self) -> None:
+            tab = QWidget()
+            layout = QVBoxLayout(tab)
+            filters = QHBoxLayout()
+            self.history_flight_combo = QComboBox()
+            self.history_from = QDateTimeEdit(QDateTime.currentDateTimeUtc().addDays(-7))
+            self.history_from.setCalendarPopup(True)
+            self.history_from.setDisplayFormat("yyyy-MM-dd HH:mm:ss")
+            self.history_to = QDateTimeEdit(QDateTime.currentDateTimeUtc())
+            self.history_to.setCalendarPopup(True)
+            self.history_to.setDisplayFormat("yyyy-MM-dd HH:mm:ss")
+            self.history_load_button = QPushButton("Загрузить трек")
+            self.history_load_button.clicked.connect(self._load_history_track)
+            filters.addWidget(QLabel("Рейс"))
+            filters.addWidget(self.history_flight_combo, 2)
+            filters.addWidget(QLabel("С UTC"))
+            filters.addWidget(self.history_from)
+            filters.addWidget(QLabel("По UTC"))
+            filters.addWidget(self.history_to)
+            filters.addWidget(self.history_load_button)
+            layout.addLayout(filters)
+
+            controls = QHBoxLayout()
+            self.history_play_button = QPushButton("Воспроизвести")
+            self.history_play_button.clicked.connect(self._toggle_history_playback)
+            self.history_speed_combo = QComboBox()
+            for speed in (1, 2, 5, 10, 30):
+                self.history_speed_combo.addItem(f"{speed}x", speed)
+            self.history_speed_combo.currentIndexChanged.connect(self._history_speed_changed)
+            self.history_map_button = QPushButton("Показать на карте радара")
+            self.history_map_button.clicked.connect(self._show_history_on_radar)
+            self.history_export_csv_button = QPushButton("CSV")
+            self.history_export_json_button = QPushButton("JSON")
+            self.history_export_geojson_button = QPushButton("GeoJSON")
+            self.history_export_csv_button.clicked.connect(lambda: self._export_history("csv"))
+            self.history_export_json_button.clicked.connect(lambda: self._export_history("json"))
+            self.history_export_geojson_button.clicked.connect(lambda: self._export_history("geojson"))
+            controls.addWidget(self.history_play_button)
+            controls.addWidget(QLabel("Скорость"))
+            controls.addWidget(self.history_speed_combo)
+            controls.addWidget(self.history_map_button)
+            controls.addStretch(1)
+            controls.addWidget(QLabel("Экспорт:"))
+            controls.addWidget(self.history_export_csv_button)
+            controls.addWidget(self.history_export_json_button)
+            controls.addWidget(self.history_export_geojson_button)
+            layout.addLayout(controls)
+
+            self.history_table = QTableWidget(0, 8)
+            self.history_table.setHorizontalHeaderLabels([
+                "Время UTC", "Широта", "Долгота", "Высота ft",
+                "Скорость kt", "Курс", "Вертикальная скорость", "Источник",
+            ])
+            self.history_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+            self.history_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+            self.history_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+            self.history_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+            layout.addWidget(self.history_table, 1)
+            self.history_status = QLabel("Выберите рейс и загрузите историю трека.")
+            layout.addWidget(self.history_status)
+            self.history_timer = QTimer(self)
+            self.history_timer.timeout.connect(self._history_playback_tick)
+            self.tabs.addTab(tab, "История")
+            self._refresh_history_flights()
+
+        def _refresh_history_flights(self) -> None:
+            if not hasattr(self, "history_flight_combo"):
+                return
+            selected = self.history_flight_combo.currentData()
+            self.history_flight_combo.blockSignals(True)
+            self.history_flight_combo.clear()
+            for fr24_id, item in sorted(self._flights.items()):
+                label = " | ".join(
+                    str(value) for value in (item.get("callsign"), item.get("flight_number"), fr24_id)
+                    if value
+                )
+                self.history_flight_combo.addItem(label or fr24_id, fr24_id)
+            index = self.history_flight_combo.findData(selected) if selected else -1
+            if index >= 0:
+                self.history_flight_combo.setCurrentIndex(index)
+            self.history_flight_combo.blockSignals(False)
+
+        def _load_history_track(self) -> None:
+            if self.track_repository is None:
+                self.history_status.setText("Архив треков недоступен.")
+                return
+            fr24_id = self.history_flight_combo.currentData()
+            if not fr24_id:
+                self.history_status.setText("Нет доступных рейсов.")
+                return
+            start = datetime.fromtimestamp(self.history_from.dateTime().toSecsSinceEpoch(), timezone.utc)
+            end = datetime.fromtimestamp(self.history_to.dateTime().toSecsSinceEpoch(), timezone.utc)
+            if end < start:
+                QMessageBox.warning(self, "История трека", "Конец периода раньше начала.")
+                return
+            try:
+                points = self.track_repository.list(str(fr24_id))
+            except Exception as exc:
+                QMessageBox.warning(self, "История трека", str(exc))
+                return
+            self._history_points = [
+                point for point in points
+                if start <= point.timestamp <= end
+            ]
+            self._history_points.sort(key=lambda point: point.timestamp)
+            self._history_play_index = 0
+            self.history_timer.stop()
+            self.history_play_button.setText("Воспроизвести")
+            self._fill_history_table()
+            self.history_status.setText(
+                f"FR24 ID {fr24_id}: точек {len(self._history_points)} "
+                f"за выбранный период (UTC)."
+            )
+
+        def _fill_history_table(self) -> None:
+            self.history_table.setRowCount(len(self._history_points))
+            for row, point in enumerate(self._history_points):
+                values = (
+                    point.timestamp.isoformat(),
+                    f"{point.latitude:.5f}",
+                    f"{point.longitude:.5f}",
+                    point.altitude_ft if point.altitude_ft is not None else "—",
+                    point.ground_speed_kt if point.ground_speed_kt is not None else "—",
+                    point.track_deg if point.track_deg is not None else "—",
+                    point.vertical_speed_fpm if point.vertical_speed_fpm is not None else "—",
+                    point.source.value,
+                )
+                for column, value in enumerate(values):
+                    self.history_table.setItem(row, column, QTableWidgetItem(str(value)))
+
+        def _show_history_on_radar(self) -> None:
+            if not self._history_points:
+                return
+            fr24_id = self.history_flight_combo.currentData()
+            self.map_widget.set_track([
+                {"latitude": point.latitude, "longitude": point.longitude}
+                for point in self._history_points
+            ])
+            if fr24_id:
+                self._selected_flight_id = str(fr24_id)
+                self.map_widget.center_on_flight(str(fr24_id))
+            self.tabs.setCurrentIndex(0)
+
+        def _toggle_history_playback(self) -> None:
+            if not self._history_points:
+                self._load_history_track()
+            if not self._history_points:
+                return
+            if self.history_timer.isActive():
+                self.history_timer.stop()
+                self.history_play_button.setText("Продолжить")
+                return
+            if self._history_play_index >= len(self._history_points):
+                self._history_play_index = 0
+            self.history_timer.start(max(33, int(1000 / self.history_speed_combo.currentData())))
+            self.history_play_button.setText("Пауза")
+
+        def _history_speed_changed(self, _index: int) -> None:
+            if self.history_timer.isActive():
+                self.history_timer.setInterval(max(33, int(1000 / self.history_speed_combo.currentData())))
+
+        def _history_playback_tick(self) -> None:
+            if self._history_play_index >= len(self._history_points):
+                self.history_timer.stop()
+                self.history_play_button.setText("Воспроизвести")
+                return
+            point = self._history_points[self._history_play_index]
+            self._history_play_index += 1
+            self.history_table.selectRow(self._history_play_index - 1)
+            self.map_widget.set_track([
+                {"latitude": item.latitude, "longitude": item.longitude}
+                for item in self._history_points[:self._history_play_index]
+            ])
+            fr24_id = self.history_flight_combo.currentData()
+            if fr24_id:
+                self.map_widget.center_on_flight(str(fr24_id))
+            if self._history_play_index >= len(self._history_points):
+                self.history_timer.stop()
+                self.history_play_button.setText("Воспроизвести")
+
+        def _export_history(self, file_type: str) -> None:
+            if not self._history_points:
+                QMessageBox.information(self, "Экспорт трека", "Сначала загрузите историю рейса.")
+                return
+            fr24_id = str(self.history_flight_combo.currentData() or "track")
+            suffix = {"csv": "CSV (*.csv)", "json": "JSON (*.json)", "geojson": "GeoJSON (*.geojson)"}[file_type]
+            path, _ = QFileDialog.getSaveFileName(
+                self, "Экспорт истории трека", f"track_{fr24_id}.{file_type}", suffix,
+            )
+            if not path:
+                return
+            records = [{
+                "fr24_id": point.fr24_id,
+                "timestamp": point.timestamp.isoformat(),
+                "latitude": point.latitude,
+                "longitude": point.longitude,
+                "altitude_ft": point.altitude_ft,
+                "ground_speed_kt": point.ground_speed_kt,
+                "track_deg": point.track_deg,
+                "vertical_speed_fpm": point.vertical_speed_fpm,
+                "on_ground": point.on_ground,
+                "source": point.source.value,
+                "confidence": point.confidence.value,
+            } for point in self._history_points]
+            try:
+                target = Path(path)
+                if file_type == "csv":
+                    with target.open("w", encoding="utf-8-sig", newline="") as stream:
+                        writer = csv.DictWriter(stream, fieldnames=list(records[0]))
+                        writer.writeheader()
+                        writer.writerows(records)
+                elif file_type == "json":
+                    target.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+                else:
+                    geojson = {
+                        "type": "FeatureCollection",
+                        "features": [{
+                            "type": "Feature",
+                            "properties": {"fr24_id": fr24_id, "point_count": len(records)},
+                            "geometry": {
+                                "type": "LineString",
+                                "coordinates": [[point.longitude, point.latitude] for point in self._history_points],
+                            },
+                        }],
+                    }
+                    target.write_text(json.dumps(geojson, ensure_ascii=False, indent=2), encoding="utf-8")
+            except Exception as exc:
+                QMessageBox.warning(self, "Экспорт трека", str(exc))
+                return
+            self.history_status.setText(f"Экспортировано: {path}")
 
         def _build_settings_tab(self) -> None:
             tab = QWidget()
@@ -867,6 +1103,7 @@ else:
                 if identifier:
                     self._flights[identifier] = payload
                     self._refresh_flight_views()
+                    self._refresh_history_flights()
             elif event.event_type == "AircraftUpdated":
                 identifier = str(event.payload.get("icao24", event.entity_id or ""))
                 if identifier:

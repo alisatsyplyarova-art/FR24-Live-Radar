@@ -629,6 +629,14 @@ else:
         def _select_flight(self, fr24_id: str) -> None:
             self._selected_flight_id = str(fr24_id)
             self._show_flight_details(self._selected_flight_id)
+            for table in (self.radar_table, self.flights_table):
+                table.blockSignals(True)
+                for row in range(table.rowCount()):
+                    cell = table.item(row, 0)
+                    if cell is not None and str(cell.data(Qt.ItemDataRole.UserRole)) == self._selected_flight_id:
+                        table.selectRow(row)
+                        break
+                table.blockSignals(False)
             self.map_widget.center_on_flight(self._selected_flight_id)
             if self.track_repository is not None:
                 try:

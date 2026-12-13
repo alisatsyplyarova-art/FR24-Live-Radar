@@ -26,6 +26,13 @@ class FlightDetailsProtocolError(FlightDetailsError):
     pass
 
 
+class FlightDetailsGrpcError(FlightDetailsProtocolError):
+    def __init__(self, status: int, message: str):
+        self.status = status
+        self.grpc_message = message
+        super().__init__(f"FlightDetails gRPC status {status}: {message}")
+
+
 class FlightDetailsDataStatus(str, Enum):
     COMPLETE = "complete"
     PARTIAL = "partial"
@@ -351,9 +358,13 @@ def _extract_response_payload(body: bytes) -> bytes:
     if trailer_status == "5":
         raise FlightNotFoundError(trailer_message or "Flight not found")
     if trailer_status != "0":
-        raise FlightDetailsProtocolError(
-            f"FlightDetails gRPC status {trailer_status}: {trailer_message}"
-        )
+        try:
+            status_code = int(trailer_status)
+        except ValueError as exc:
+            raise FlightDetailsProtocolError(
+                f"Invalid FlightDetails grpc-status: {trailer_status!r}"
+            ) from exc
+        raise FlightDetailsGrpcError(status_code, trailer_message)
     if len(data_frames) != 1:
         raise FlightDetailsProtocolError(
             f"Expected exactly one FlightDetails data frame, received {len(data_frames)}"

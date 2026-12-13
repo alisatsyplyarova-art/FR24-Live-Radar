@@ -5,7 +5,7 @@ from pathlib import Path
 import threading
 
 from ..core.models import Aircraft, Flight, TrackPoint
-from .json_store import ArchiveError, append_jsonl, atomic_write_json, read_json, read_jsonl
+from .json_store import ArchiveError, append_jsonl, atomic_write_json, read_json, read_jsonl, recover_jsonl_tail
 from .serialization import (
     aircraft_from_dict, aircraft_to_dict, flight_from_dict, flight_to_dict,
     track_point_from_dict, track_point_to_dict,
@@ -55,6 +55,8 @@ class TrackRepository:
         path = self.directory / f"{point.fr24_id}.jsonl"
         conflict_path = self.conflicts / f"track_{point.fr24_id}.jsonl"
         with self._lock(point.fr24_id):
+            if path.exists():
+                recover_jsonl_tail(path, quarantine_directory=self.root / "quarantine")
             existing = read_jsonl(path) if path.exists() else []
             stamp = point.timestamp.isoformat()
             for item in existing:

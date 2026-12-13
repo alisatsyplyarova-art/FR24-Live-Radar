@@ -79,7 +79,7 @@ class FakeExecutor:
 
 
 class LiveFeedCollectorServiceTests(unittest.TestCase):
-    def test_one_cycle_deduplicates_and_prefers_selected_feed(self):
+    def test_one_cycle_merges_ordinary_and_selected_feed(self):
         ordinary = feed(100, "OLD100", 1_700_000_000_000)
         selected = feed(100, "NEW100", 1_700_000_001_000)
         decoded = DecodedLiveFeed(
@@ -121,9 +121,9 @@ class LiveFeedCollectorServiceTests(unittest.TestCase):
             stored = flight_repo.get("100")
             self.assertEqual(result.flight_count, 1)
             self.assertEqual(result.selected_count, 1)
-            self.assertEqual(result.track_points_written, 1)
+            self.assertEqual(result.track_points_written, 2)
             self.assertEqual(stored.callsign.value, "NEW100")
-            self.assertEqual(len(track_repo.list("100")), 1)
+            self.assertEqual(len(track_repo.list("100")), 2)
             self.assertEqual(scheduler.areas[0].last_success_at, NOW)
             self.assertTrue(any(event.event_type == "FlightUpdated" for event in events))
             self.assertTrue(executor.calls[0]["body"].startswith(bytes([0])))

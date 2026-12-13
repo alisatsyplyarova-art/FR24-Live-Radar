@@ -324,13 +324,26 @@ else:
             elif event.event_type == "AircraftUpdated":
                 identifier = str(event.payload.get("icao24", event.entity_id or ""))
                 if identifier:
-                    self._aircrafts[identifier] = dict(event.payload)
+                    payload = dict(event.payload)
+                    if self.aircraft_repository is not None:
+                        try:
+                            aircraft = self.aircraft_repository.get_optional(identifier)
+                            if aircraft is not None:
+                                payload.update({
+                                    "registration": aircraft.registration.value if aircraft.registration else None,
+                                    "aircraft_type": aircraft.aircraft_type.value if aircraft.aircraft_type else None,
+                                    "flight_ids": sorted(aircraft.flight_ids),
+                                })
+                        except Exception:
+                            pass
+                    self._aircrafts[identifier] = payload
                     self._refresh_aircraft_view()
             elif event.event_type == "ApplicationStateChanged":
                 self._set_runtime_status(str(event.payload.get("state", "")))
-                running = event.payload.get("state") == "running"
-                self.start_button.setEnabled(not running and self.application_core is not None)
-                self.stop_button.setEnabled(running)
+                state = event.payload.get("state")
+                active = state in {"starting", "running", "stopping"}
+                self.start_button.setEnabled(not active and self.application_core is not None)
+                self.stop_button.setEnabled(active and state != "starting")
             elif event.event_type == "WorkerError":
                 self.statusBar().showMessage(
                     f"Ошибка {event.entity_id}: {event.payload.get('error', '')}"
@@ -442,7 +455,7 @@ else:
                     icao24,
                     item.get("registration") or "—",
                     item.get("aircraft_type") or "—",
-                    item.get("fr24_id") or "—",
+                    ", ".join(item.get("flight_ids", [])) or item.get("fr24_id") or "—",
                 )
                 for column, value in enumerate(values):
                     self.aircraft_table.setItem(row, column, QTableWidgetItem(str(value)))

@@ -83,7 +83,7 @@
 - LiveFeedExecutor пока получает URL/body/headers извне; загрузчик HAR и построитель body для RadarArea реализованы отдельно, но их end-to-end wiring в scheduler ещё не завершён.
 - gRPC-Web compressed data frames явно отклоняются, пока декомпрессия не исследована и не протестирована.
 - Decoder bridge возвращает legacy Feed/FeedResponse; не связывает их с доменными Aircraft/Flight, поскольку соответствие внутреннего Feed ID с ICAO24/FR24 ID нельзя предполагать.
-- EnrichmentQueue пока in-memory; persistent queue, leases и восстановление после restart ещё впереди.
+- EnrichmentQueue поддерживает optional JSON persistence: pending jobs, TTL cache, retry schedule и восстановление interrupted running jobs. Distributed/multi-process leases ещё не реализованы.
 
 ## Latest branch checkpoint
 
@@ -119,3 +119,13 @@
 - Hardened `RadarArea` validation against NaN/Infinity and invalid retry delays.
 - Verification: GitHub Actions run `49090660810` for commit `d818deeb75b2a08bd74d9a0f5f5b0c14e42fd63f` passed; prior decoder/area commits also passed their unit-test runs.
 - Known limitation: ArchiveWriter currently serializes calls into existing file repositories; crash recovery for track JSONL is implemented, but full backup/restore, archive retention and cross-process file locking remain incomplete.
+
+## Persistent enrichment queue — 2026-12-13
+
+- Добавлен `fr24_collector/archive/enrichment_queue_store.py`: schema-versioned JSON state через atomic JSON writer.
+- `EnrichmentQueue` принимает optional `state_store`; pending jobs, attempt count, retry time и result TTL переживают перезапуск.
+- Jobs, сохранённые как `running` на момент аварии, при восстановлении переводятся в `pending`, поскольку завершение запроса не подтверждено.
+- Сохранение выполняется при enqueue/claim/retry/complete. При ошибке persistence критические изменения очереди откатываются в памяти.
+- Добавлены тесты восстановления pending/running jobs, TTL и retry schedule, invalid schema и rollback при ошибках сохранения.
+- Проверка: GitHub Actions run `49090920595` для commit `0d60aa7addc459067ffdadabbd19895ce3458e1f` — unit-test step success.
+- Ограничение: очередь рассчитана на один процесс приложения; межпроцессная координация/lease locking не реализованы и не заявляются.

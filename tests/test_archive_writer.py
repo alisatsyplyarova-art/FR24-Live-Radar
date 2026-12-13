@@ -1,8 +1,7 @@
-from concurrent.futures import TimeoutError
 from pathlib import Path
 import tempfile
 import threading
-import time
+from datetime import datetime, timezone
 import unittest
 
 from fr24_collector.archive.repositories import AircraftRepository, FlightRepository, TrackRepository
@@ -22,7 +21,7 @@ class ArchiveWriterTests(unittest.TestCase):
             aircraft_future = writer.save_aircraft(Aircraft("A1B2C3"))
             flight_future = writer.save_flight(Flight("9001", aircraft_icao24="A1B2C3"))
             point_future = writer.append_track(
-                TrackPoint("9001", __import__("datetime").datetime.now(__import__("datetime").timezone.utc),
+                TrackPoint("9001", datetime.now(timezone.utc),
                            10, 20, AcquisitionSource.LIVE_FEED)
             )
             writer.flush(timeout=2)

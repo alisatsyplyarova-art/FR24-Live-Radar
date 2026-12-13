@@ -1,0 +1,44 @@
+from datetime import datetime, timezone
+from pathlib import Path
+import tempfile
+import unittest
+
+from fr24_collector.archive.repositories import AircraftRepository, FlightRepository, TrackRepository
+from fr24_collector.core.models import AcquisitionSource, Aircraft, Flight, TrackPoint
+
+
+class RepositoryTests(unittest.TestCase):
+    def test_aircraft_and_flight_round_trip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            aircraft_repo = AircraftRepository(directory)
+            flight_repo = FlightRepository(directory)
+            aircraft = Aircraft("a1b2c3", flight_ids={"100"})
+            flight = Flight("100", aircraft_icao24="A1B2C3")
+            aircraft_repo.save(aircraft)
+            flight_repo.save(flight)
+            self.assertEqual(aircraft_repo.get("a1b2c3").flight_ids, {"100"})
+            self.assertEqual(flight_repo.get("100").aircraft_icao24, "A1B2C3")
+
+    def test_track_deduplicates_identical_timestamp_and_position(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = TrackRepository(directory)
+            point = TrackPoint("100", datetime.now(timezone.utc), 10, 20, AcquisitionSource.LIVE_FEED)
+            self.assertTrue(repo.append(point))
+            self.assertFalse(repo.append(point))
+            self.assertEqual(len(repo.list("100")), 1)
+
+    def test_track_conflict_is_preserved_separately(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = TrackRepository(directory)
+            timestamp = datetime.now(timezone.utc)
+            first = TrackPoint("100", timestamp, 10, 20, AcquisitionSource.LIVE_FEED)
+            second = TrackPoint("100", timestamp, 11, 21, AcquisitionSource.FLIGHT_DETAILS_TRAIL)
+            self.assertTrue(repo.append(first))
+            self.assertFalse(repo.append(second))
+            conflict_file = Path(directory) / "conflicts" / "track_100.jsonl"
+            self.assertTrue(conflict_file.exists())
+            self.assertEqual(len(repo.list("100")), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

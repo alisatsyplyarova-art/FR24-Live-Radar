@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Callable, Any
 
 from ..archive.backup import BackupManager
+from ..archive.capture_store import RawCaptureStore
 from ..archive.enrichment_queue_store import EnrichmentQueueStore
 from ..archive.repositories import AircraftRepository, FlightRepository, TrackRepository
 from ..archive.retention import TrackRetentionManager, TrackRetentionPolicy
@@ -43,6 +44,7 @@ class CollectorRuntime:
     retention_manager: TrackRetentionManager
     maintenance_service: ArchiveMaintenanceService
     backup_manager: BackupManager
+    capture_store: RawCaptureStore
 
 
 def create_runtime(
@@ -142,10 +144,12 @@ def create_runtime(
             har_path=har_file,
         )
         scheduler = LiveFeedScheduler(areas)
+        capture_store = RawCaptureStore(root / "captures")
         livefeed_executor = LiveFeedExecutor(
             transport,
             rate_limiter=rate_limiter,
             retry_manager=retry_manager,
+            capture_store=capture_store,
         )
         enrichment_service = None
         queue = None
@@ -202,6 +206,7 @@ def create_runtime(
             retention_manager=retention_manager,
             maintenance_service=maintenance_service,
             backup_manager=backup_manager,
+            capture_store=capture_store,
         )
     except Exception:
         if writer is not None:

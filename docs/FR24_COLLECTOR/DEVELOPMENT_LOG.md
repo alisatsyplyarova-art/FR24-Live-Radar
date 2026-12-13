@@ -308,3 +308,14 @@
 - Runtime wires RawCaptureRetentionManager into ArchiveMaintenanceService; a wiring regression was caught (wrong constructor keyword) and fixed before final verification.
 - GitHub Actions run `49096668463`, commit `4f815ca20bd165410b6bb0bb88eaecb3a09a1aa4`: **169 tests passed**, workflow success.
 - Remaining: raw capture max-size cap, raw capture backup retention, Analysis dashboard, advanced Flights/Aircraft filters and detail panels, structured log viewer, Windows manual GUI/restore validation and EXE packaging.
+
+
+## Local Analysis dashboard and Windows build pipeline — 2026-12-13
+
+- Added `services/analysis.py`: local-only archive snapshot with counts for Flights/Aircraft/TrackPoints, active/completed statuses, ICAO24/registration/type/route coverage, average altitude/speed, track source distribution, top origins/destinations/routes. No extra FR24 requests.
+- Replaced Analysis placeholder with a background-thread dashboard; metrics and breakdowns are rendered from local repositories, so large archives do not block the Qt UI thread.
+- Added unit tests for empty archive and aggregate calculations.
+- Added bounded `--smoke-test-seconds 1..60` GUI launch mode and `--settings` CLI option; normal desktop launch remains unchanged.
+- Added Windows GitHub Actions workflow `.github/workflows/windows-gui.yml`: installs PySide6/HTTP2 dependencies, runs all tests, builds one-file PyInstaller EXE, launches a short GUI smoke test and uploads a 7-day artifact. This is CI artifact only, not a GitHub Release.
+- GitHub Actions unit-test run `49097213902`, commit `bad7fe41376838ce500b302c5dd64582ebd58d24`: **177 tests passed**.
+- Windows GUI build/smoke run `49097213900` was still in progress at this checkpoint; do not mark Windows packaging verified until build, smoke-test and artifact-upload steps all succeed.

@@ -444,9 +444,9 @@ else:
                 return
 
             runtime_changed = (
-                previous_fr24.get("har_path") != fr24.get("har_path")
-                or previous_radar.get("areas", []) != updated["radar"]["areas"]
-                or previous_fr24.get("timeout_seconds") != fr24.get("timeout_seconds")
+                previous_fr24 != fr24
+                or previous_radar != updated.get("radar", {})
+                or self.settings.get("enrichment", {}) != updated.get("enrichment", {})
             )
             if self.application_core is None and self.runtime_factory is not None:
                 if fr24.get("har_path") and updated["radar"]["areas"]:
@@ -460,7 +460,7 @@ else:
                         self._set_runtime_status(f"Настройки сохранены; runtime не запущен: {exc}")
             elif self.application_core is not None and runtime_changed:
                 self.statusBar().showMessage(
-                    "Настройки FR24 сохранены. Перезапустите приложение, чтобы применить их к сборщику.",
+                    "Настройки сохранены. Остановите сборщик, чтобы пересоздать runtime с новыми параметрами.",
                     10000,
                 )
             else:
@@ -487,9 +487,21 @@ else:
                     "Активный запрос ещё выполняется. Повторите остановку после его завершения.",
                 )
                 return
-            self.start_button.setEnabled(bool(getattr(self.application_core, "can_start", True)))
             self.stop_button.setEnabled(False)
-            self._set_runtime_status("Сбор остановлен")
+            if self.runtime_factory is not None and self.runtime is not None:
+                try:
+                    replacement = self.runtime_factory(
+                        self.settings_path,
+                        event_bus=self.event_bus,
+                    )
+                    self._attach_runtime(replacement)
+                    self._set_runtime_status("Сбор остановлен; runtime пересоздан и готов к запуску")
+                except Exception as exc:
+                    self.start_button.setEnabled(False)
+                    self._set_runtime_status(f"Сбор остановлен; не удалось пересоздать runtime: {exc}")
+            else:
+                self.start_button.setEnabled(bool(getattr(self.application_core, "can_start", True)))
+                self._set_runtime_status("Сбор остановлен")
 
         def _field_value(self, flight, name: str):
             value = getattr(flight, name, None)

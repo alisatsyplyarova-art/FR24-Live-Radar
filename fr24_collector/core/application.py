@@ -93,6 +93,8 @@ class ApplicationCore:
                 return
             if self._state is ApplicationState.STOPPING:
                 raise RuntimeError("Application workers are still stopping")
+            if self.closeables and self._closeables_closed:
+                raise RuntimeError("Application resources are closed; create a new ApplicationCore")
             self._state = ApplicationState.STARTING
             self._stop_event = threading.Event()
             services = []

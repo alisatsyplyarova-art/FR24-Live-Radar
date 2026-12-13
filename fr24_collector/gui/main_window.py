@@ -10,6 +10,7 @@ from typing import Any
 from ..config.settings import save_settings
 from ..core.events import EventBus
 from ..archive.retention import TrackRetentionPolicy
+from ..archive.capture_retention import RawCaptureRetentionPolicy
 from .map_widget import MapWidget
 
 
@@ -584,6 +585,17 @@ else:
             self.retention_unlimited.toggled.connect(
                 lambda checked: self.retention_days.setEnabled(not checked)
             )
+            self.raw_capture_unlimited = QCheckBox("Хранить raw BIN без ограничения по времени")
+            self.raw_capture_unlimited.setChecked(bool(archive.get("raw_capture_retention_unlimited", False)))
+            self.raw_capture_days = QSpinBox()
+            self.raw_capture_days.setRange(1, 36500)
+            self.raw_capture_days.setValue(int(archive.get("raw_capture_retention_days", 14)))
+            self.raw_capture_days.setEnabled(not self.raw_capture_unlimited.isChecked())
+            self.raw_capture_unlimited.toggled.connect(
+                lambda checked: self.raw_capture_days.setEnabled(not checked)
+            )
+            form.addRow("Глубина raw captures", self.raw_capture_days)
+            form.addRow("", self.raw_capture_unlimited)
             self.max_archive_size = QSpinBox()
             self.max_archive_size.setRange(1, 100000)
             self.max_archive_size.setSuffix(" GB")
@@ -908,7 +920,7 @@ else:
                 f"Освободится: {self._format_bytes(preview.bytes_reclaimable)}\n"
                 f"Точек к удалению: {preview.records_removed}\n"
                 f"Файлов к переписыванию: {preview.files_to_rewrite}\n"
-                f"Защищённых самолётов: {preview.protected_flights}"
+                f"Защищённых самолётов: {preview.protected_flights}"\n            if hasattr(preview, 'raw_captures'):\n                message += f"\\nRaw BIN к удалению: {preview.raw_captures.files_to_delete}"
             )
             if mode == "apply":
                 message += f"\nРезервных копий: {len(result.backup_paths)}"
@@ -974,6 +986,8 @@ else:
                 "track_retention_days": self.retention_days.value(),
                 "track_retention_unlimited": self.retention_unlimited.isChecked(),
                 "max_size_gb": self.max_archive_size.value(),
+                "raw_capture_retention_days": self.raw_capture_days.value(),
+                "raw_capture_retention_unlimited": self.raw_capture_unlimited.isChecked(),
                 "auto_cleanup_enabled": self.auto_cleanup_enabled.isChecked(),
             })
             try:
@@ -1000,6 +1014,14 @@ else:
                         protect_active_flights=True,
                     ))
                     self.runtime.maintenance_service.auto_cleanup_enabled = archive["auto_cleanup_enabled"]
+                    raw_capture_days = (
+                        None if archive["raw_capture_retention_unlimited"]
+                        else archive["raw_capture_retention_days"]
+                    )
+                    self.runtime.raw_capture_retention_manager.update_policy(
+                        RawCaptureRetentionPolicy(max_age_days=raw_capture_days)
+                    )
+
                     self._last_retention_preview = None
                     self.retention_apply_button.setEnabled(False)
             except Exception as exc:

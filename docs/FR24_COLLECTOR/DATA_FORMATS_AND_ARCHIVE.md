@@ -133,7 +133,7 @@ Backpressure: ограничить очередь, отображать её р�
 Настраивается из GUI:
 - tracks: days или unlimited;
 - max archive size;
-- raw captures policy отдельно;
+- raw captures: отдельная глубина days/unlimited; удаляются только processed BIN с совпадающим SHA-256, pending/failed/unknown сохраняются;
 - backups retention отдельно;
 - optional export retention отдельно.
 
@@ -149,7 +149,7 @@ Backpressure: ограничить очередь, отображать её р�
 - очистка raw BIN не затрагивает обработанные треки;
 - журналировать все удалённые файлы и причину.
 
-Текущий max_size_gb ограничивает суммарный размер Track JSONL, а не весь archive root. Raw captures и backups пока имеют отдельные будущие retention policies.
+Текущий max_size_gb ограничивает суммарный размер Track JSONL, а не весь archive root. Raw captures имеют отдельную age/unlimited policy без отдельного max-size cap. Backup retention/pruning пока не реализован.
 
 ## 11. Backup
 
@@ -197,7 +197,17 @@ Restore:
 - окончательная схема field_metadata;
 - manifest sharding/обновление;
 - индексный формат и rebuild strategy;
-- consistency snapshot для backup при параллельной записи;
+- consistency snapshot для backup при параллельной записи реализован через ArchiveWriter queue barrier и TrackRepository maintenance lock; сторонние writers вне этих механизмов не покрыты;
 - точная политика quarantine;
-- retention limits и расписание;
-- формат processed-capture registry.
+- raw capture max-size cap;
+- backup retention limits и расписание.
+
+
+## 14. Фактическая реализация raw captures (2026-12-13)
+
+- Raw response body сохраняется неизменным в `captures/*.bin` до protobuf decode.
+- `captures/capture_registry.json` хранит SHA-256, размер, UTC capture time, request index, status, decoder version, error и deleted_at.
+- Статусы: pending, processed, failed, deleting, deleted.
+- Отдельная raw capture retention policy: days/unlimited; только processed и SHA-256 verified captures могут быть удалены. Pending/failed/unknown/missing/hash-mismatch/symlink files сохраняются.
+- Перед unlink статус становится deleting; после unlink registry фиксирует deleted, что позволяет повторить незавершённое удаление при следующем запуске.
+- CI run `49096668463`: 169 tests passed.

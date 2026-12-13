@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Any
 
+from ..archive.backup import BackupManager
 from ..archive.enrichment_queue_store import EnrichmentQueueStore
 from ..archive.repositories import AircraftRepository, FlightRepository, TrackRepository
 from ..archive.retention import TrackRetentionManager, TrackRetentionPolicy
@@ -41,6 +42,7 @@ class CollectorRuntime:
     archive_writer: ArchiveWriter
     retention_manager: TrackRetentionManager
     maintenance_service: ArchiveMaintenanceService
+    backup_manager: BackupManager
 
 
 def create_runtime(
@@ -132,6 +134,13 @@ def create_runtime(
             track_repository,
             max_queue_size=500,
         )
+        backup_manager = BackupManager(
+            root=root,
+            settings_path=path,
+            archive_writer=writer,
+            track_repository=track_repository,
+            har_path=har_file,
+        )
         scheduler = LiveFeedScheduler(areas)
         livefeed_executor = LiveFeedExecutor(
             transport,
@@ -192,6 +201,7 @@ def create_runtime(
             archive_writer=writer,
             retention_manager=retention_manager,
             maintenance_service=maintenance_service,
+            backup_manager=backup_manager,
         )
     except Exception:
         if writer is not None:

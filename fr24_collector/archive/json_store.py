@@ -209,6 +209,7 @@ def atomic_replace_bytes(
     with lock:
         temp_path: Path | None = None
         backup_temp: Path | None = None
+        backup_created = False
         try:
             fd, temp_name = tempfile.mkstemp(
                 prefix=target.name + ".",
@@ -243,10 +244,11 @@ def atomic_replace_bytes(
                     raise ArchiveError(f"Original backup verification failed for {target}")
                 os.replace(backup_temp, backup)
                 backup_temp = None
+                backup_created = True
 
             os.replace(temp_path, target)
             temp_path = None
-            return backup if backup is not None and backup.exists() else None
+            return backup if backup_created else None
         except Exception as exc:
             if temp_path is not None:
                 temp_path.unlink(missing_ok=True)

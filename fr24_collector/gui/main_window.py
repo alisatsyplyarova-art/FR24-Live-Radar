@@ -701,6 +701,9 @@ else:
             self.stop_button.setEnabled(False)
             self.retention_preview_button.setEnabled(True)
             self.retention_apply_button.setEnabled(False)
+            self.backup_create_button.setEnabled(True)
+            self.backup_verify_button.setEnabled(True)
+            self.backup_restore_button.setEnabled(True)
             self._last_retention_preview = None
             self._load_initial_archive()
             self._set_runtime_status("Runtime сконфигурирован; сбор остановлен")
@@ -1019,10 +1022,10 @@ else:
             self.statusBar().showMessage(f"Состояние: {status}")
 
         def closeEvent(self, event) -> None:
-            if self._retention_busy:
+            if self._retention_busy or self._backup_busy:
                 QMessageBox.warning(
                     self, "Обслуживание архива",
-                    "Дождитесь завершения предпросмотра или очистки архива.",
+                    "Дождитесь завершения операции с архивом или резервной копией.",
                 )
                 event.ignore()
                 return

@@ -11,7 +11,7 @@ from .map_widget import MapWidget
 
 
 try:
-    from PySide6.QtCore import QObject, Qt, Signal, Slot
+    from PySide6.QtCore import QObject, QRunnable, QThreadPool, Qt, Signal, Slot
     from PySide6.QtWidgets import (
         QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
         QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow,
@@ -28,6 +28,26 @@ except ImportError as exc:  # pragma: no cover - optional desktop dependency
 else:
     class _EventRelay(QObject):
         received = Signal(object)
+
+
+    class _TaskSignals(QObject):
+        completed = Signal(object)
+        failed = Signal(str)
+
+
+    class _BackgroundTask(QRunnable):
+        def __init__(self, callback):
+            super().__init__()
+            self.callback = callback
+            self.signals = _TaskSignals()
+
+        def run(self):
+            try:
+                result = self.callback()
+            except Exception as exc:
+                self.signals.failed.emit(f"{type(exc).__name__}: {exc}")
+            else:
+                self.signals.completed.emit(result)
 
 
     class MainWindow(QMainWindow):
@@ -58,6 +78,8 @@ else:
             self._flights: dict[str, dict[str, Any]] = {}
             self._aircrafts: dict[str, dict[str, Any]] = {}
             self._selected_flight_id: str | None = None
+            self._retention_busy = False
+            self._retention_worker = None
             self._relay = _EventRelay(self)
             self._relay.received.connect(self._on_event)
             self._unsubscribe = self.event_bus.subscribe("*", self._relay.received.emit)
@@ -330,6 +352,14 @@ else:
             policy.setOpenExternalLinks(True)
             policy.setWordWrap(True)
             layout.addWidget(policy)
+            self.retention_preview_button = QPushButton("Предпросмотр очистки архива")
+            self.retention_preview_button.setEnabled(self.runtime is not None)
+            self.retention_preview_button.clicked.connect(self._preview_retention)
+            self.retention_apply_button = QPushButton("Выполнить очистку сейчас")
+            self.retention_apply_button.setEnabled(self.runtime is not None)
+            self.retention_apply_button.clicked.connect(self._apply_retention)
+            layout.addWidget(self.retention_preview_button)
+            layout.addWidget(self.retention_apply_button)
             self.save_settings_button = QPushButton("Сохранить настройки")
             self.save_settings_button.clicked.connect(self._save_settings)
             layout.addWidget(self.save_settings_button)

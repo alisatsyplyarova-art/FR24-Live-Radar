@@ -115,6 +115,18 @@ class RuntimeFactoryTests(unittest.TestCase):
             self.assertTrue(runtime.application_core.maintenance_service.auto_cleanup_enabled)
             self.assertTrue(runtime.application_core.stop(timeout=2))
 
+    def test_auto_cleanup_is_opt_in_and_runtime_setting_is_applied(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_settings(Path(directory))
+            from fr24_collector.config.settings import load_settings
+            settings = load_settings(path)
+            settings["archive"]["auto_cleanup_enabled"] = True
+            save_settings(path, settings)
+            runtime = create_runtime(path, transport_factory=FakeTransport)
+            self.assertTrue(runtime.maintenance_service.auto_cleanup_enabled)
+            self.assertIs(runtime.application_core.maintenance_service, runtime.maintenance_service)
+            self.assertTrue(runtime.application_core.stop(timeout=2))
+
     def test_enrichment_can_be_disabled(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.make_settings(Path(directory))

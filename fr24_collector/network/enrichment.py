@@ -107,11 +107,6 @@ class EnrichmentQueue:
                 self._running.add(selected.fr24_id)
                 return selected
             return None
-                job.state = "running"
-                job.attempts += 1
-                self._running.add(identifier)
-                return job
-            return None
 
     def complete(self, fr24_id: str, *, result: str, now: datetime | None = None, error: str | None = None) -> None:
         if result not in {"success", "not_found", "error"}:

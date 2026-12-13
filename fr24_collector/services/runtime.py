@@ -136,7 +136,10 @@ def create_runtime(
         )
         raw_capture_retention_manager = RawCaptureRetentionManager(
             capture_store=capture_store,
-            policy=RawCaptureRetentionPolicy(max_age_days=raw_capture_days),
+            policy=RawCaptureRetentionPolicy(
+                max_age_days=raw_capture_days,
+                max_size_bytes=int(archive_settings.get("raw_capture_max_size_gb", 5)) * 1024**3,
+            ),
         )
         maintenance_service = ArchiveMaintenanceService(
             retention_manager,

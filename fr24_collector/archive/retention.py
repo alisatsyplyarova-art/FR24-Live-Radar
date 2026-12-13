@@ -100,6 +100,12 @@ class TrackRetentionManager:
         self.backup_directory = self.root / "backups" / "retention"
 
     def update_policy(self, policy: TrackRetentionPolicy) -> None:
+        if not isinstance(policy, TrackRetentionPolicy):
+            raise TypeError("policy must be a TrackRetentionPolicy")
+        with self.track_repository.maintenance_lock:
+            self.policy = policy
+
+    def update_policy(self, policy: TrackRetentionPolicy) -> None:
         with self.track_repository.maintenance_lock:
             self.policy = policy
 

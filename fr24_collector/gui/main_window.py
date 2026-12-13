@@ -707,8 +707,12 @@ else:
             self.raw_capture_unlimited.toggled.connect(
                 lambda checked: self.raw_capture_days.setEnabled(not checked)
             )
+            self.raw_capture_max_size = QSpinBox()
+            self.raw_capture_max_size.setRange(1, 1024)
+            self.raw_capture_max_size.setValue(int(archive.get("raw_capture_max_size_gb", 5)))
             form.addRow("Глубина raw captures", self.raw_capture_days)
             form.addRow("", self.raw_capture_unlimited)
+            form.addRow("Максимальный размер raw BIN, GB", self.raw_capture_max_size)
             self.max_archive_size = QSpinBox()
             self.max_archive_size.setRange(1, 100000)
             self.max_archive_size.setSuffix(" GB")
@@ -1109,6 +1113,7 @@ else:
                 "max_size_gb": self.max_archive_size.value(),
                 "raw_capture_retention_days": self.raw_capture_days.value(),
                 "raw_capture_retention_unlimited": self.raw_capture_unlimited.isChecked(),
+                "raw_capture_max_size_gb": self.raw_capture_max_size.value(),
                 "auto_cleanup_enabled": self.auto_cleanup_enabled.isChecked(),
             })
             try:
@@ -1140,7 +1145,10 @@ else:
                         else archive["raw_capture_retention_days"]
                     )
                     self.runtime.raw_capture_retention_manager.update_policy(
-                        RawCaptureRetentionPolicy(max_age_days=raw_capture_days)
+                        RawCaptureRetentionPolicy(
+                            max_age_days=raw_capture_days,
+                            max_size_bytes=archive["raw_capture_max_size_gb"] * 1024**3,
+                        )
                     )
 
                     self._last_retention_preview = None

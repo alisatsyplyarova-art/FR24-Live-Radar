@@ -127,7 +127,7 @@ class HarTemplateTests(unittest.TestCase):
 
     def test_invalid_grpc_web_frame_length_is_rejected(self):
         with self.assertRaises(HarTemplateError):
-            build_area_request_body(b"\\x00\\x00\\x00\\x00\\x05bad", RadarArea("a", "A", 0, 0, 100))
+            build_area_request_body(b"\x00\x00\x00\x00\\x05bad", RadarArea("a", "A", 0, 0, 100))
 
     def test_non_data_or_compressed_template_is_rejected(self):
         template = sample_template()

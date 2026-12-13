@@ -46,6 +46,14 @@ class LiveFeedExecutorTests(unittest.TestCase):
         )
         self.assertEqual(result.grpc_status, 0)
 
+    def test_unexpected_programming_error_is_not_retried(self):
+        transport = FakeTransport([RuntimeError("bug")])
+        with self.assertRaises(LiveFeedRequestError):
+            self.executor(transport, []).fetch(
+                url="https://example.invalid", body=b"", headers={}, request_index=1,
+            )
+        self.assertEqual(transport.calls, 1)
+
     def test_http_403_stops_without_retry(self):
         transport = FakeTransport([response(403)])
         with self.assertRaises(LiveFeedRequestError):

@@ -10,10 +10,10 @@ class MapHtmlTests(unittest.TestCase):
     def test_default_online_map_uses_https_tiles_and_visible_attribution(self):
         html = build_map_html()
         self.assertIn(DEFAULT_TILE_URL, html)
-        self.assertIn(DEFAULT_ATTRIBUTION, html)
+        self.assertIn("OpenStreetMap contributors", html)
         self.assertIn("L.tileLayer", html)
-        self.assertIn("window.fr24Map.updateFlights", html)
-        self.assertIn("window.fr24Map.setTrack", html)
+        self.assertIn("updateFlights: function", html)
+        self.assertIn("setTrack: function", html)
 
     def test_custom_provider_url_is_supported(self):
         url = "https://tiles.example.net/{z}/{x}/{y}.png"

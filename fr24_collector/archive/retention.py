@@ -99,6 +99,10 @@ class TrackRetentionManager:
         self.track_directory = self.root / "tracks"
         self.backup_directory = self.root / "backups" / "retention"
 
+    def update_policy(self, policy: TrackRetentionPolicy) -> None:
+        with self.track_repository.maintenance_lock:
+            self.policy = policy
+
     @staticmethod
     def _record_timestamp(record: dict) -> datetime:
         value = record.get("timestamp")

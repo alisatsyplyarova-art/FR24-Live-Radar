@@ -21,6 +21,7 @@ class FlightObservation:
     aircraft: Aircraft | None
     track_points: tuple[TrackPoint, ...]
     selected: bool
+    fr24_data_source: int | None
     identity_decision: IdentityDecision | None
     diagnostics: tuple[str, ...]
 
@@ -131,6 +132,11 @@ def adapt_livefeed_feed(feed: Feed, *, selected: bool = False) -> FlightObservat
     flight = Flight(
         fr24_id=fr24_id,
         aircraft_icao24=icao_hex,
+        aircraft_icao24_metadata=_field(
+            icao_hex, source=AcquisitionSource.EXTRA_FLIGHT_INFO,
+            confidence=Confidence.VERIFIED, observed_at=observed_at,
+            raw_value=info.icao_address if info else None,
+        ),
         status=FlightStatus.ACTIVE,
         first_seen=observed_at,
         last_seen=observed_at,
@@ -227,6 +233,11 @@ def adapt_livefeed_feed(feed: Feed, *, selected: bool = False) -> FlightObservat
             ),
             first_seen=observed_at,
             last_seen=observed_at,
+            icao24_metadata=_field(
+                info.icao_hex, source=AcquisitionSource.EXTRA_FLIGHT_INFO,
+                confidence=Confidence.VERIFIED, observed_at=observed_at,
+                raw_value=info.icao_address,
+            ),
         )
         identity_decision = link_flight_to_aircraft(flight, aircraft)
 
@@ -238,6 +249,7 @@ def adapt_livefeed_feed(feed: Feed, *, selected: bool = False) -> FlightObservat
         aircraft=aircraft,
         track_points=track_points,
         selected=selected,
+        fr24_data_source=feed.field_12,
         identity_decision=identity_decision,
         diagnostics=tuple(diagnostics),
     )

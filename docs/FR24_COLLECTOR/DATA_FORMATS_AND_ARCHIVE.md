@@ -199,7 +199,6 @@ Restore:
 - индексный формат и rebuild strategy;
 - consistency snapshot для backup при параллельной записи реализован через ArchiveWriter queue barrier и TrackRepository maintenance lock; сторонние writers вне этих механизмов не покрыты;
 - точная политика quarantine;
-- raw capture max-size cap;
 - backup retention limits и расписание.
 
 

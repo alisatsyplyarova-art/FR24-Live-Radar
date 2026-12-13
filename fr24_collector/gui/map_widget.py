@@ -49,8 +49,8 @@ else:
             parent=None,
         ) -> None:
             super().__init__(parent)
-            if cache_limit_mb < 32:
-                raise ValueError("Map cache limit must be at least 32 MB")
+            if not 32 <= cache_limit_mb <= 4096:
+                raise ValueError("Map cache limit must be between 32 and 4096 MB")
             self._ready = False
             self._tile_url = tile_url
             self._attribution = attribution
@@ -66,6 +66,9 @@ else:
                 self._profile.setCachePath(str(cache_path / "http-cache"))
             self._profile.setHttpCacheType(QWebEngineProfile.HttpCacheType.DiskHttpCache)
             self._profile.setHttpCacheMaximumSize(cache_limit_mb * 1024 * 1024)
+            self._profile.setPersistentCookiesPolicy(
+                QWebEngineProfile.PersistentCookiesPolicy.NoPersistentCookies
+            )
             self._profile.setHttpUserAgent(user_agent)
 
             self._page = QWebEnginePage(self._profile, self)
@@ -122,6 +125,11 @@ else:
 
         def clear_track(self) -> None:
             self._run_js("window.fr24Map.clearTrack();")
+
+        def set_cache_limit(self, cache_limit_mb: int) -> None:
+            if not 32 <= cache_limit_mb <= 4096:
+                raise ValueError("Map cache limit must be between 32 and 4096 MB")
+            self._profile.setHttpCacheMaximumSize(cache_limit_mb * 1024 * 1024)
 
         def set_provider(
             self,

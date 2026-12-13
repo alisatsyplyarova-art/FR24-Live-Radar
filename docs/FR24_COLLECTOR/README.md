@@ -64,4 +64,4 @@
 - **ПРОВЕРЕНО** — подтверждено кодом, экспериментом или фактическим результатом.
 - **НЕ РЕАЛИЗОВАНО** — описано, но кода пока нет.
 
-Последнее обновление: 2026-12-13. Последняя проверенная реализация: commit `bad7fe41376838ce500b302c5dd64582ebd58d24` (GitHub Actions run `49097213902`: 177 tests, success). Реализованы History playback/export, local Analysis dashboard, raw capture/track retention и файловые backup/restore. Windows EXE workflow создан, smoke-test ещё выполняется.
+Последнее обновление: 2026-12-13. Последняя проверенная реализация: commit `9bde437c208b808cccf319a60074c2615e84ae78` (GitHub Actions run `49097804922`: 178 tests, success). Реализованы History playback/export, local Analysis dashboard, track/raw capture retention (с отдельными лимитами), файловые backup/restore. Windows EXE workflow создан, smoke-test ещё выполняется.

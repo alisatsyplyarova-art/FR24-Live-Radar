@@ -114,7 +114,7 @@
 - [x] Backup create/verify/restore controls in GUI (captures/logs are optional backup categories).
 - [ ] Remaining settings pages (network, enrichment, GUI, logs).
 - [ ] Network/collector diagnostics view.
-- [ ] Full backup/restore controls.
+- [x] GUI backup create/verify/restore controls; restore requires stopped collector and app restart.
 - [ ] Log viewer.
 
 ### Phase 10 — Integration, packaging, release
@@ -155,7 +155,7 @@ A module is complete only when:
 - New branch `feature/fr24-collector-architecture` was created from `main`.
 - Architecture docs and development log are present in that branch.
 - Initial domain models, identity rules, lifecycle guards, provenance-aware merge, JSON settings, serializers, file repositories, track deduplication and unit tests have been added.
-- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test run `49095346686` for commit `cf52ff1f32ea7c0365b630703c78ec296b39193b` succeeded (**157 tests**).
+- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test run `49095926273` for commit `fa4c0e58229fdfdadeb3596ec70c444cfd68d1d1` succeeded (**163 tests**).
 - GitHub Actions unittest workflow is active; run `49090202996` for commit `496fc08da75014a40c4b0b28a0acd30ac456b66c` passed.
 - Existing README describes an older lightweight radar and local collector; this new Collector architecture is a planned evolution/rebuild and does not imply that the old code already implements these designs.
 - Source code has now been added in the new `fr24_collector/` package; legacy root modules remain unchanged.
@@ -216,3 +216,12 @@ See [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for exact files, commits, test stat
 - Restore verifies the source, creates a safety backup of current files, atomically replaces listed files and preserves extra files not present in the snapshot.
 - GUI exposes asynchronous create, verify-latest and restore workflows. Restore requires the collector to be stopped and closes/restarts the app after completion.
 - GitHub Actions run `49095889503`, commit `78f77572748a1d146ee57c6f92919a2e2922925e`: 163 tests passed.
+
+
+## 11. Backup/restore checkpoint — 2026-12-13
+
+- File-based backup snapshots, per-file SHA-256 verification, secret/HAR/symlink exclusion, safety backup and non-destructive restore are implemented.
+- GUI provides asynchronous create/verify/restore actions; restore requires the collector to be stopped and closes the app afterward so restored settings can be reloaded.
+- Snapshot barrier coordinates ArchiveWriter queue and track maintenance lock.
+- Verified CI: run `49095926273`, commit `fa4c0e58229fdfdadeb3596ec70c444cfd68d1d1`, 163 tests passed.
+- Remaining: clean-machine Windows restore verification, backup retention policy, recovery simulation and packaging.

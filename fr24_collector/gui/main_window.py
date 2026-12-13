@@ -582,9 +582,8 @@ else:
                         protect_active_flights=True,
                     ))
                     self.runtime.maintenance_service.auto_cleanup_enabled = archive["auto_cleanup_enabled"]
-                    self.runtime.application_core.maintenance_service.auto_cleanup_enabled = (
-                        archive["auto_cleanup_enabled"]
-                    )
+                    self._last_retention_preview = None
+                    self.retention_apply_button.setEnabled(False)
             except Exception as exc:
                 QMessageBox.warning(self, "Ошибка настроек", str(exc))
                 return

@@ -121,7 +121,10 @@ def create_runtime(
             root=archive_root,
             policy=retention_policy,
         )
-        maintenance_service = ArchiveMaintenanceService(retention_manager)
+        maintenance_service = ArchiveMaintenanceService(
+            retention_manager,
+            auto_cleanup_enabled=bool(archive_settings.get("auto_cleanup_enabled", False)),
+        )
         writer = ArchiveWriter(
             aircraft_repository,
             flight_repository,

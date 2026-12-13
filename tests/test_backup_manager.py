@@ -73,6 +73,36 @@ class BackupManagerTests(unittest.TestCase):
             self.assertEqual(data_file.read_text(encoding="utf-8"), '{"value":"original"}')
             self.assertTrue(extra.is_file())
 
+    def test_backup_snapshot_drains_archive_writer_queue(self):
+        from fr24_collector.archive.repositories import (
+            AircraftRepository, FlightRepository, TrackRepository,
+        )
+        from fr24_collector.archive.writer import ArchiveWriter
+        from fr24_collector.core.models import Flight
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "Collector"
+            settings = root / "config" / "settings.json"
+            settings.parent.mkdir(parents=True)
+            settings.write_text('{"schema_version":1}', encoding="utf-8")
+            aircraft_repo = AircraftRepository(root / "archive")
+            flight_repo = FlightRepository(root / "archive")
+            track_repo = TrackRepository(root / "archive")
+            writer = ArchiveWriter(aircraft_repo, flight_repo, track_repo)
+            manager = BackupManager(
+                root=root,
+                settings_path=settings,
+                archive_writer=writer,
+                track_repository=track_repo,
+            )
+            try:
+                future = writer.save_flight(Flight("321"))
+                backup = manager.create_backup(categories=("settings", "archive"))
+                self.assertTrue(future.done())
+                self.assertTrue((backup.path / "archive" / "flights" / "321.json").is_file())
+            finally:
+                writer.close()
+
     def test_corrupt_backup_is_refused_for_restore(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "Collector"

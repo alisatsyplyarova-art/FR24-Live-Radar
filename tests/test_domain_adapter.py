@@ -69,6 +69,8 @@ class DomainAdapterTests(unittest.TestCase):
 
         self.assertEqual(flight.fr24_id, "123456789")
         self.assertEqual(flight.aircraft_icao24, "406B90")
+        self.assertEqual(flight.aircraft_icao24_metadata.confidence, Confidence.VERIFIED)
+        self.assertEqual(flight.aircraft_icao24_metadata.raw_value, 0x406B90)
         self.assertEqual(flight.callsign.value, "ABC123")
         self.assertEqual(flight.callsign.source, AcquisitionSource.LIVE_FEED)
         self.assertEqual(flight.callsign.confidence, Confidence.HIGH)
@@ -80,10 +82,11 @@ class DomainAdapterTests(unittest.TestCase):
         self.assertEqual(flight.squawk.value, "7700")
         self.assertIs(flight.on_ground.value, False)
         self.assertEqual(aircraft.icao24, "406B90")
+        self.assertEqual(aircraft.icao24_metadata.confidence, Confidence.VERIFIED)
         self.assertEqual(aircraft.flight_ids, {"123456789"})
         self.assertTrue(observation.selected)
+        self.assertEqual(observation.fr24_data_source, 7)
         self.assertEqual(len(observation.track_points), 1)
-        self.assertEqual(observation.track_points[0].source, AcquisitionSource.LIVE_FEED)
         self.assertEqual(observation.track_points[0].source, AcquisitionSource.LIVE_FEED)
 
     def test_flight_without_icao_does_not_create_aircraft(self):

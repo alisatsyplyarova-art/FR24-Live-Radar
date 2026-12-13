@@ -19,6 +19,12 @@ class RetryPolicyTests(unittest.TestCase):
         decision = self.retry.decide(attempt=0, http_status=429, retry_after_seconds=17)
         self.assertEqual(decision.delay_seconds, 17)
 
+
+    def test_429_retry_limit_stops(self):
+        decision = self.retry.decide(attempt=3, http_status=429, retry_after_seconds=10)
+        self.assertFalse(decision.retry)
+        self.assertEqual(decision.action, "stop_retries")
+
     def test_5xx_uses_bounded_backoff(self):
         decision = self.retry.decide(attempt=1, http_status=503)
         self.assertTrue(decision.retry)

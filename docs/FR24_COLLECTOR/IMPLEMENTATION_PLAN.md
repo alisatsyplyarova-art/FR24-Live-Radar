@@ -72,7 +72,8 @@
 - [ ] Dedicated quarantine/review workflow for middle-corruption files.
 - [x] ArchiveWriter bounded queue/backpressure and worker lifecycle foundation.
 - [x] Track JSONL torn-tail recovery with verified original copy.
-- [ ] Full backup/restore integrity workflow.
+- [x] File-based backup manifest, SHA-256 verification, safety backup before restore and atomic file restore; extra current files are preserved.
+- [ ] Backup retention/pruning policy and full-project consistency checks under all external writers.
 - [x] Track retention preview and configurable cleanup (days/unlimited + size cap; active/protected flights preserved).
 - [x] Backup-first atomic JSONL rewrite to quarantine/retention backup area.
 - [x] Daily maintenance worker; scheduled deletion is explicit opt-in and defaults off; manual preview/confirm/apply available in GUI.
@@ -110,7 +111,8 @@
 - [x] Track archive retention days/unlimited/max size controls.
 - [x] Manual retention preview and confirmation before track cleanup.
 - [x] Explicit opt-in setting for daily scheduled cleanup (default disabled).
-- [ ] Remaining settings pages (network, enrichment, backups, GUI, logs).
+- [x] Backup create/verify/restore controls in GUI (captures/logs are optional backup categories).
+- [ ] Remaining settings pages (network, enrichment, GUI, logs).
 - [ ] Network/collector diagnostics view.
 - [ ] Full backup/restore controls.
 - [ ] Log viewer.
@@ -206,3 +208,11 @@ See [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for exact files, commits, test stat
 
 - GitHub Actions run `49095440901`, commit `ac1cdad945a34835e1aa95f866a044d8b663df9e`: **157 tests passed**.
 - Retention policy is configurable in GUI; automatic daily cleanup is opt-in and defaults off. Manual preview/confirm/apply is available.
+
+
+## 12. Backup verification checkpoint
+
+- `BackupManager` supports settings/archive/captures/logs snapshots, explicit HAR/secret exclusion, complete manifest, per-file SHA-256 and size verification.
+- Restore verifies the source, creates a safety backup of current files, atomically replaces listed files and preserves extra files not present in the snapshot.
+- GUI exposes asynchronous create, verify-latest and restore workflows. Restore requires the collector to be stopped and closes/restarts the app after completion.
+- GitHub Actions run `49095889503`, commit `78f77572748a1d146ee57c6f92919a2e2922925e`: 163 tests passed.

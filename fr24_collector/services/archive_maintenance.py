@@ -36,7 +36,7 @@ class ArchiveMaintenancePreview:
 
     @property
     def files_to_rewrite(self) -> int:
-        return self.tracks.files_to_rewrite
+        return self.tracks.files_to_rewrite + self.raw_captures.files_to_delete
 
     @property
     def files_to_delete(self) -> int:

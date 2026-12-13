@@ -1,2 +1,2 @@
-httpx[http2]>=0.27.2
-PySide6>=6.8.0
+# HTTP/2 transport for FR24 gRPC-Web endpoints
+httpx[http2]>=0.27.2,<1

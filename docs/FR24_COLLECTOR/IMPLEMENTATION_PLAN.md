@@ -41,10 +41,12 @@
 ### Phase 3 — Decoder integration
 - [x] gRPC-Web frame/trailer parsing and status validation.
 - [x] Bridge to existing LiveFeed protobuf decoder.
-- [ ] ordinary + selected feed mapping into domain models.
-- [ ] ExtraFlightInfo field adapter and identity evidence checks.
+- [x] ordinary + selected feed extraction.
+- [x] ExtraFlightInfo typed parser and ICAO24 validation.
+- [x] LiveFeed → Aircraft/Flight/TrackPoint domain adapter with provenance and identity linking.
 - [ ] FlightDetails typed decoder integration.
 - [x] Corrected TrackPoint source_frame provenance to use gRPC frame index.
+- [x] Decode LiveFeed track/altitude/speed/on_ground fields with signed int32 semantics.
 - [ ] Raw-to-decoded traceability and safe golden fixtures.
 
 ### Phase 4 — Network Engine
@@ -139,7 +141,7 @@ A module is complete only when:
 - New branch `feature/fr24-collector-architecture` was created from `main`.
 - Architecture docs and development log are present in that branch.
 - Initial domain models, identity rules, lifecycle guards, provenance-aware merge, JSON settings, serializers, file repositories, track deduplication and unit tests have been added.
-- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test step for commit `f1368b96e4a931e0d9aa9c274fcc07e273a9a7b2` succeeded.
+- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test step for commit `eabf82b279f3a59ddf76088fe4cc3222e9c2ef73` succeeded.
 - GitHub Actions unittest workflow is active; run `49090202996` for commit `496fc08da75014a40c4b0b28a0acd30ac456b66c` passed.
 - Existing README describes an older lightweight radar and local collector; this new Collector architecture is a planned evolution/rebuild and does not imply that the old code already implements these designs.
 - Source code has now been added in the new `fr24_collector/` package; legacy root modules remain unchanged.

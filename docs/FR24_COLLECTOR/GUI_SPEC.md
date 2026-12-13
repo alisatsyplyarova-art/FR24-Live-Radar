@@ -226,7 +226,9 @@ All settings are stored in config/settings.json (except credentials/secrets, whi
 
 - `fr24_collector/gui/main_window.py`: вкладки Radar, Flights, Aircraft, History, Analysis, Settings; Radar splitter с таблицей, online map и detail panel; event bridge from background workers.
 - `map_widget.py` + `map_html.py`: QtWebEngine + Leaflet, markers, selection, track overlay, custom HTTPS tile provider, persistent disk HTTP cache, visible attribution.
-- Settings UI: HAR file picker, radar areas CRUD, request interval/timeout, map provider/tile URL/cache, archive retention days/unlimited/max size.
-- `services/runtime.py`: runtime factory читает settings/HAR, строит scheduler, shared HTTP/2 transport/rate limiter/retry, persistent enrichment queue, archive repositories/writer and ApplicationCore. Cookie/Authorization из HAR отбрасываются.
-- Если HAR path или radar areas ещё не заданы, GUI открывается в configuration mode; после сохранения settings runtime создаётся автоматически.
-- History и Analysis пока placeholder; advanced filtering/sorting, detailed Aircraft/Flight provenance panels and Windows packaging pending.
+- Settings UI: HAR file picker, radar areas CRUD, request interval/timeout, map provider/tile URL/cache, track retention days/unlimited/max size, separate raw capture retention days/unlimited and explicit daily cleanup opt-in.
+- History tab: Flight selector, UTC date/time range, TrackPoint table, playback at 1x/2x/5x/10x/30x, map follows historical position, CSV/JSON/GeoJSON export.
+- Archive controls: asynchronous retention preview/apply, raw BIN and Track JSONL cleanup policies, backup create/verify/restore.
+- `services/runtime.py`: runtime factory reads settings/HAR, builds scheduler, shared HTTP/2 transport/rate limiter/retry, persistent enrichment queue, archive repositories/writer, raw capture store/retention, backup manager and ApplicationCore. Cookie/Authorization from HAR are discarded.
+- If HAR path or radar areas are not configured, GUI opens in configuration mode; after saving settings runtime is created automatically.
+- Analysis remains a placeholder; advanced Flights/Aircraft filtering/sorting, detailed provenance/conflict panels, structured log viewer and Windows packaging remain pending.

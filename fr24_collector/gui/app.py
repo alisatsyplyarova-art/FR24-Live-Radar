@@ -28,14 +28,22 @@ def run_gui(
     aircraft_repository=None,
     track_repository=None,
     argv: list[str] | None = None,
+    smoke_test_seconds: int | None = None,
 ) -> int:
     try:
+        from PySide6.QtCore import QTimer
         from PySide6.QtWidgets import QApplication
     except ImportError as exc:  # pragma: no cover - optional desktop dependency
         raise RuntimeError(
             "Install requirements-gui.txt to run the FR24 Collector desktop interface"
         ) from exc
 
+    if smoke_test_seconds is not None and (
+        isinstance(smoke_test_seconds, bool)
+        or not isinstance(smoke_test_seconds, int)
+        or not 1 <= smoke_test_seconds <= 60
+    ):
+        raise ValueError("smoke_test_seconds must be an integer between 1 and 60")
     path = Path(settings_path) if settings_path is not None else default_settings_path()
     settings = load_settings(path)
     app = QApplication(argv if argv is not None else sys.argv)
@@ -63,11 +71,27 @@ def run_gui(
     if startup_error:
         window.statusBar().showMessage(f"Runtime не запущен: {startup_error}")
     window.show()
+    if smoke_test_seconds is not None:
+        QTimer.singleShot(smoke_test_seconds * 1000, window.close)
     return app.exec()
 
 
-def main() -> int:
-    return run_gui()
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="FR24 Collector desktop application")
+    parser.add_argument("--settings", help="Path to the local JSON settings file")
+    parser.add_argument(
+        "--smoke-test-seconds",
+        type=int,
+        help="Open the GUI for a short smoke test, then close it automatically (1..60)",
+    )
+    args = parser.parse_args(argv)
+    return run_gui(
+        settings_path=args.settings,
+        smoke_test_seconds=args.smoke_test_seconds,
+        argv=[sys.argv[0]],
+    )
 
 
 if __name__ == "__main__":

@@ -27,7 +27,7 @@ class ArchiveStoreTests(unittest.TestCase):
     def test_recover_torn_tail_preserves_original_in_quarantine(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "track.jsonl"
-            original = b'{"valid":true}\\n{"broken":'
+            original = b'{"valid":true}\n{"broken":'
             path.write_bytes(original)
             backup = recover_jsonl_tail(path)
             self.assertIsNotNone(backup)
@@ -37,7 +37,7 @@ class ArchiveStoreTests(unittest.TestCase):
     def test_middle_corruption_is_never_truncated(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "track.jsonl"
-            original = b'{"first":1}\\n{broken}\\n{"last":3}'
+            original = b'{"first":1}\n{broken}\n{"last":3}'
             path.write_bytes(original)
             with self.assertRaises(ArchiveError):
                 recover_jsonl_tail(path)

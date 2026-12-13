@@ -266,6 +266,7 @@ else:
             try:
                 save_settings(self.settings_path, updated)
                 self.settings = updated
+                self.map_widget.set_cache_limit(map_settings["tile_cache_limit_mb"])
                 self.map_widget.set_provider(
                     tile_url=map_settings["tile_url"],
                     attribution=map_settings["attribution"],

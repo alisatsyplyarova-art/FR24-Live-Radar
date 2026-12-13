@@ -97,9 +97,12 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
       weight: selected ? 3 : 1.5, fillColor: selected ? '#f0a43a' : '#2c83d5',
       fillOpacity: 0.95 }};
   }}
-  function selectFlight(id) {{
+  function highlightFlight(id) {{
     selectedId = String(id);
     markers.forEach((marker, key) => marker.setStyle(styleFor(key)));
+  }}
+  function selectFlight(id) {{
+    highlightFlight(id);
     if (window.fr24Bridge) window.fr24Bridge.selectFlight(selectedId);
   }}
   window.fr24Map = {{
@@ -124,7 +127,7 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
     centerOnFlight: function(id, zoomLevel) {{
       const marker = markers.get(String(id));
       if (marker) map.setView(marker.getLatLng(), zoomLevel || Math.max(map.getZoom(), 8));
-      selectFlight(id);
+      highlightFlight(id);
     }},
     removeFlight: function(id) {{
       const marker = markers.get(String(id));

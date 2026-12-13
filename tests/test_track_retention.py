@@ -42,7 +42,7 @@ class TrackRetentionTests(unittest.TestCase):
                 root, TrackRetentionPolicy(max_age_days=30, max_size_bytes=None),
             )
             flights.save(Flight("100", status=FlightStatus.ACTIVE))
-            flights.save(Flight("200", status=FlightStatus.COMPLETED))
+            flights.save(Flight("200"))
             tracks.append(point("100", 100, 40.0))
             tracks.append(point("100", 1, 40.1))
             tracks.append(point("200", 100, 41.0))
@@ -69,7 +69,7 @@ class TrackRetentionTests(unittest.TestCase):
             manager, flights, tracks = self.setup_manager(
                 root, TrackRetentionPolicy(max_age_days=None, max_size_bytes=1),
             )
-            flights.save(Flight("100", status=FlightStatus.COMPLETED))
+            flights.save(Flight("100"))
             tracks.append(point("100", 10, 40.0))
             tracks.append(point("100", 5, 40.1))
             preview = manager.preview(now=NOW)

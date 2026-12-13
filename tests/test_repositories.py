@@ -27,6 +27,26 @@ class RepositoryTests(unittest.TestCase):
             self.assertFalse(repo.append(point))
             self.assertEqual(len(repo.list("100")), 1)
 
+    def test_track_append_recovers_torn_tail_and_preserves_original(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = TrackRepository(directory)
+            timestamp = datetime.now(timezone.utc)
+            first = TrackPoint("200", timestamp, 10, 20, AcquisitionSource.LIVE_FEED)
+            self.assertTrue(repo.append(first))
+            path = Path(directory) / "tracks" / "200.jsonl"
+            with path.open("ab") as stream:
+                stream.write(b'{"torn":')
+            original = path.read_bytes()
+            second = TrackPoint(
+                "200", timestamp.replace(second=(timestamp.second + 1) % 60),
+                10.1, 20.1, AcquisitionSource.LIVE_FEED,
+            )
+            self.assertTrue(repo.append(second))
+            self.assertEqual(len(repo.list("200")), 2)
+            backups = list((Path(directory) / "quarantine").glob("200.jsonl.*.original"))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_bytes(), original)
+
     def test_track_conflict_is_preserved_separately(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = TrackRepository(directory)

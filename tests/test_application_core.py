@@ -118,6 +118,19 @@ class ApplicationCoreTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             app.start()
 
+    def test_resources_are_closed_if_workers_never_started(self):
+        class Resource:
+            def __init__(self):
+                self.closed = False
+            def close(self):
+                self.closed = True
+
+        resource = Resource()
+        app = ApplicationCore(livefeed_service=CountingService(), closeables=[resource])
+        self.assertTrue(app.stop(timeout=1))
+        self.assertTrue(resource.closed)
+        self.assertEqual(app.state, ApplicationState.STOPPED)
+
     def test_requires_at_least_one_service(self):
         with self.assertRaises(ValueError):
             ApplicationCore()

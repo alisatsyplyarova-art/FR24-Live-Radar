@@ -153,7 +153,9 @@ class ApplicationCore:
         if timeout is not None and (not math.isfinite(timeout) or timeout < 0):
             raise ValueError("timeout must be finite and non-negative")
         with self._lock:
-            if self._state is ApplicationState.STOPPED:
+            if self._state is ApplicationState.STOPPED and (
+                not self.closeables or self._closeables_closed
+            ):
                 return True
             self._state = ApplicationState.STOPPING
             self._stop_event.set()

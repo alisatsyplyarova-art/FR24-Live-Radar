@@ -157,6 +157,9 @@ def _parse_aircraft_info(fields) -> dict[str, Any]:
             for item in fields.get(11, []) if item.wire_type == WT_LEN
         ),
     }
+    for name in ("is_test_flight", "msn_available", "age_available", "is_country_of_reg_available"):
+        if info[name] is not None:
+            info[name] = bool(info[name])
     return {key: value for key, value in info.items() if value is not None and value != ()} | {
         "images": info["images"]
     }
@@ -377,6 +380,13 @@ def decode_flight_details_response(body: bytes, flight_id: int) -> FlightDetails
     else:
         raise FlightDetailsProtocolError(f"Invalid ICAO24 address: {icao_address}")
 
+    flight_info = _parse_flight_info(_nested(response, 4))
+    response_flight_id = flight_info.get("fr24_id")
+    if response_flight_id is not None and response_flight_id != identifier:
+        raise FlightDetailsProtocolError(
+            f"FlightDetails response ID {response_flight_id} does not match request {identifier}"
+        )
+
     return FlightDetailsResult(
         flight_id=identifier,
         icao_address=icao_address,
@@ -385,7 +395,7 @@ def decode_flight_details_response(body: bytes, flight_id: int) -> FlightDetails
         aircraft_info=_parse_aircraft_info(aircraft_fields),
         schedule_info=_parse_schedule(_nested(response, 2)),
         flight_progress=_parse_progress(_nested(response, 3)),
-        flight_info=_parse_flight_info(_nested(response, 4)),
+        flight_info=flight_info,
         flight_plan=_parse_flight_plan(_nested(response, 5)),
         flight_trail_list=tuple(
             _parse_trail_point(item.raw_value)

@@ -82,14 +82,15 @@
 - [ ] Crash/recovery tests.
 
 ### Phase 6 — GUI shell and Radar
-- [x] PySide6 app shell/navigation (Radar, Flights, Aircraft, History, Analysis, Settings tabs; Analysis remains placeholder).
+- [x] PySide6 app shell/navigation (Radar, Flights, Aircraft, History, Analysis, Settings tabs).
 - [x] GUI event bridge and ApplicationCore start/stop controls.
 - [x] Online Leaflet map in Qt WebEngine with HTTPS tiles, attribution and local tile cache foundation.
 - [x] Aircraft/flight marker updates, selection bridge and track overlay foundation.
 - [x] Review OSM tile usage policy, attribution, cache and no-prefetch restrictions.
 - [x] OpenStreetMap Standard provisional default + custom HTTPS tile provider setting.
 - [ ] Final provider choice after deployment scale/terms are confirmed.
-- [ ] Windows UI/manual checks and GUI interaction tests.
+- [x] Windows CI one-file EXE build + 6-second GUI smoke-test + artifact upload.
+- [ ] Windows 10/11 user clean-machine/manual GUI checks and full interactive workflow tests.
 
 ### Phase 7 — Flights and Aircraft
 - [x] Basic Flights and Aircraft tables with live event updates and selection.
@@ -114,7 +115,7 @@
 - [x] FR24 HAR path selection and radar-area configuration UI with JSON persistence.
 - [x] Map provider/tile URL/attribution/cache/max zoom settings.
 - [x] Track archive retention days/unlimited/max size controls.
-- [x] Separate raw capture retention days/unlimited controls.
+- [x] Separate raw capture retention days/unlimited/max-size controls (default 5 GB).
 - [x] Manual combined preview and confirmation before Track JSONL/raw BIN cleanup.
 - [x] Explicit opt-in setting for daily scheduled cleanup (default disabled).
 - [x] Backup create/verify/restore controls in GUI (captures/logs are optional backup categories).
@@ -124,9 +125,8 @@
 - [ ] Log viewer.
 
 ### Phase 10 — Integration, packaging, release
-- [x] Add Windows GitHub Actions workflow for PySide6 install, unit tests, one-file PyInstaller build, GUI smoke launch and artifact upload (verification pending).
-- [ ] Confirm Windows build, smoke-test and artifact-upload success.
-- [ ] Windows 10/11 clean-machine verification.
+- [x] Windows GitHub Actions workflow: dependencies, 178 unit tests, one-file PyInstaller EXE, GUI smoke launch, artifact upload — all successful in run `49097804918`.
+- [ ] Windows 10/11 clean-machine verification on user's environment.
 - [ ] EXE build size/startup/security review and install/run documentation.
 - [ ] Release notes/checksums;
 - no publication until user approves.
@@ -161,7 +161,7 @@ A module is complete only when:
 - New branch `feature/fr24-collector-architecture` was created from `main`.
 - Architecture docs and development log are present in that branch.
 - Initial domain models, identity rules, lifecycle guards, provenance-aware merge, JSON settings, serializers, file repositories, track deduplication and unit tests have been added.
-- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test run `49097804922` for commit `9bde437c208b808cccf319a60074c2615e84ae78` succeeded (**178 tests**).
+- GitHub Actions unit tests have passed repeatedly, including domain/archive/network, gRPC, HAR and LiveFeed executor additions; latest verified test run `49097804922` for commit `9bde437c208b808cccf319a60074c2615e84ae78` succeeded (**178 tests**); Windows build/smoke/artifact run `49097804918` also succeeded.
 - GitHub Actions unittest workflow is active; run `49090202996` for commit `496fc08da75014a40c4b0b28a0acd30ac456b66c` passed.
 - Existing README describes an older lightweight radar and local collector; this new Collector architecture is a planned evolution/rebuild and does not imply that the old code already implements these designs.
 - Source code has now been added in the new `fr24_collector/` package; legacy root modules remain unchanged.
@@ -263,3 +263,12 @@ See [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for exact files, commits, test stat
 - Raw capture retention has its own days/unlimited and max-size controls; default maximum is 5 GB.
 - Only processed captures with verified content hash are eligible for age/size pruning; pending/failed/unknown captures are protected.
 - Verified CI: run `49097804922`, commit `9bde437c208b808cccf319a60074c2615e84ae78`, 178 tests passed.
+
+
+## 17. Full handoff and Windows packaging checkpoint — 2026-12-13
+
+- Full recovery document: [HANDOFF_2026-12-13.md](HANDOFF_2026-12-13.md).
+- Verified code commit: `9bde437c208b808cccf319a60074c2615e84ae78`; unit run `49097804922`: 178 tests passed.
+- Windows run `49097804918`: all steps succeeded, including one-file PyInstaller build, six-second GUI smoke test and artifact upload.
+- Artifact `FR24Collector-Windows-x64`, ID `16669527091`, expires 2026-12-20 10:25:11 UTC.
+- Remaining: clean Windows 10/11 user-machine validation; no official release or merge has been made.

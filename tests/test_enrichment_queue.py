@@ -32,6 +32,30 @@ class EnrichmentQueueTests(unittest.TestCase):
         self.assertFalse(queue.enqueue("100", now=self.now + timedelta(seconds=4)))
         self.assertTrue(queue.enqueue("100", now=self.now + timedelta(seconds=6)))
 
+    def test_priority_escalation_invalidates_old_heap_entry(self):
+        queue = EnrichmentQueue(success_ttl_seconds=0)
+        queue.enqueue("reused", priority=1, now=self.now)
+        queue.enqueue("other", priority=5, now=self.now)
+        queue.enqueue("reused", priority=10, now=self.now)
+        first = queue.claim_next(self.now)
+        self.assertEqual(first.fr24_id, "reused")
+        queue.complete("reused", result="success", now=self.now)
+        queue.enqueue("reused", priority=0, now=self.now)
+        second = queue.claim_next(self.now)
+        self.assertEqual(second.fr24_id, "other")
+
+    def test_delayed_high_priority_job_does_not_block_ready_job(self):
+        queue = EnrichmentQueue()
+        queue.enqueue("delayed", priority=100, now=self.now)
+        queue.enqueue("ready", priority=1, now=self.now)
+        queue._jobs["delayed"].next_attempt_at = self.now + timedelta(minutes=1)
+        job = queue.claim_next(self.now)
+        self.assertEqual(job.fr24_id, "ready")
+
+    def test_negative_ttl_is_rejected(self):
+        with self.assertRaises(ValueError):
+            EnrichmentQueue(error_ttl_seconds=-1)
+
     def test_queue_capacity_is_bounded(self):
         queue = EnrichmentQueue(max_pending=1)
         queue.enqueue("1", now=self.now)

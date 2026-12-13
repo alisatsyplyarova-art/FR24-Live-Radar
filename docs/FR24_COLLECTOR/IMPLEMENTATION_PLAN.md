@@ -20,7 +20,7 @@
 ### Phase 0 — документация и фиксация архитектуры
 - [x] Создать отдельную GitHub branch от main.
 - [x] Добавить документационный индекс и спецификации.
-- [ ] Проверить документы на противоречия.
+- [x] Проверить исходную структуру репозитория и начать сверку legacy-кода.\n- [ ] Проверить документы на противоречия.
 - [ ] Сверить проектную спецификацию с локальным audit/spec и исследовательским репозиторием.
 - [ ] Закрыть критические OPEN решения.
 
@@ -131,10 +131,10 @@ A module is complete only when:
 
 - GitHub repository `alisatsyplyarova-art/FR24-Live-Radar` exists; default branch is `main`.
 - New branch `feature/fr24-collector-architecture` was created from `main`.
-- Documentation files are being added to that branch.
+- Architecture docs and development log are present in that branch.\n- Initial domain models, identity rules, lifecycle guards, JSON settings, file archive helpers and unit tests have been added.\n- A GitHub Actions unittest workflow has been added; its result is not yet confirmed.
 - Existing README describes an older lightweight radar and local collector; this new Collector architecture is a planned evolution/rebuild and does not imply that the old code already implements these designs.
-- No source code has been changed by this documentation step.
-- No tests/build/install were run.
+- Source code has now been added in the new `fr24_collector/` package; legacy root modules remain unchanged.
+- Tests have not been run locally in this session; CI result must be checked. No EXE build/install was run.
 - No changes were made to main.
 
 ## 6. Decision log
@@ -156,3 +156,4 @@ A module is complete only when:
 - Created branch `feature/fr24-collector-architecture` from `main`.
 - Added project handoff index, architecture spec, network/scheduler spec, GUI spec, archive/data formats spec, implementation roadmap.
 - Documentation only; no runtime code changes.
+\n\n## 8. Latest implementation progress\n\nSee [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for exact files, commits, test status and known limitations.\n

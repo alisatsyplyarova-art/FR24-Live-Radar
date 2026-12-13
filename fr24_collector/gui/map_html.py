@@ -53,7 +53,7 @@ def build_map_html(
         raise MapConfigurationError("max_zoom must be an integer between 1 and 22")
 
     tile_json = json.dumps(url, ensure_ascii=True).replace("</", "<\\\\/")
-    attribution_json = json.dumps(html.escape(attribution.strip()), ensure_ascii=True)
+    attribution_json = json.dumps(html.escape(attribution.strip()), ensure_ascii=False)
     center_json = json.dumps([latitude, longitude])
     return f"""<!doctype html>
 <html lang="en">

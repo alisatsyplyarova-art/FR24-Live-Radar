@@ -336,6 +336,63 @@ else:
             layout.addStretch(1)
             self.tabs.addTab(tab, "Настройки")
 
+        def _browse_har(self) -> None:
+            selected, _ = QFileDialog.getOpenFileName(
+                self,
+                "Выбрать HAR-захват FR24",
+                self.har_path.text().strip(),
+                "HAR files (*.har *.json);;All files (*.*)",
+            )
+            if selected:
+                self.har_path.setText(selected)
+
+        def _refresh_radar_area_table(self) -> None:
+            self.area_table.setRowCount(len(self._radar_areas))
+            for row, area in enumerate(self._radar_areas):
+                values = (
+                    area.get("area_id", ""),
+                    area.get("name", ""),
+                    area.get("latitude", ""),
+                    area.get("longitude", ""),
+                    area.get("radius_km", ""),
+                    area.get("interval_seconds", ""),
+                    "Да" if area.get("enabled", True) else "Нет",
+                )
+                for column, value in enumerate(values):
+                    self.area_table.setItem(row, column, QTableWidgetItem(str(value)))
+
+        def _add_radar_area(self) -> None:
+            area = {
+                "area_id": self.area_id.text().strip(),
+                "name": self.area_name.text().strip(),
+                "latitude": self.area_latitude.value(),
+                "longitude": self.area_longitude.value(),
+                "radius_km": self.area_radius.value(),
+                "interval_seconds": self.area_interval.value(),
+                "priority": self.area_priority.value(),
+                "enabled": self.area_enabled.isChecked(),
+            }
+            if not area["area_id"] or not area["name"]:
+                QMessageBox.warning(self, "Область радара", "Заполните ID и название области.")
+                return
+            existing = next(
+                (index for index, item in enumerate(self._radar_areas)
+                 if item.get("area_id") == area["area_id"]),
+                None,
+            )
+            if existing is None:
+                self._radar_areas.append(area)
+            else:
+                self._radar_areas[existing] = area
+            self._refresh_radar_area_table()
+
+        def _remove_radar_area(self) -> None:
+            row = self.area_table.currentRow()
+            if row < 0 or row >= len(self._radar_areas):
+                return
+            self._radar_areas.pop(row)
+            self._refresh_radar_area_table()
+
         def _save_settings(self) -> None:
             updated = json.loads(json.dumps(self.settings))
             map_settings = updated.setdefault("map", {})

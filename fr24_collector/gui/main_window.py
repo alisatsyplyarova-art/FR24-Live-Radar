@@ -341,9 +341,14 @@ else:
             self.max_archive_size.setRange(1, 100000)
             self.max_archive_size.setSuffix(" GB")
             self.max_archive_size.setValue(int(archive.get("max_size_gb", 20)))
-            form.addRow("Глубина архива", self.retention_days)
+            self.auto_cleanup_enabled = QCheckBox(
+                "Автоматически применять очистку раз в сутки"
+            )
+            self.auto_cleanup_enabled.setChecked(bool(archive.get("auto_cleanup_enabled", False)))
+            form.addRow("Срок хранения треков", self.retention_days)
             form.addRow("", self.retention_unlimited)
-            form.addRow("Максимальный размер архива", self.max_archive_size)
+            form.addRow("Максимальный размер архива треков", self.max_archive_size)
+            form.addRow("", self.auto_cleanup_enabled)
 
             policy = QLabel(
                 'OpenStreetMap Standard: только обычный интерактивный просмотр. '
@@ -543,6 +548,7 @@ else:
                 "track_retention_days": self.retention_days.value(),
                 "track_retention_unlimited": self.retention_unlimited.isChecked(),
                 "max_size_gb": self.max_archive_size.value(),
+                "auto_cleanup_enabled": self.auto_cleanup_enabled.isChecked(),
             })
             try:
                 save_settings(self.settings_path, updated)
@@ -567,6 +573,9 @@ else:
                         protected_flight_ids=frozenset(archive.get("protected_flight_ids", [])),
                         protect_active_flights=True,
                     ))
+                    self.runtime.application_core.maintenance_service.auto_cleanup_enabled = (
+                        archive["auto_cleanup_enabled"]
+                    )
             except Exception as exc:
                 QMessageBox.warning(self, "Ошибка настроек", str(exc))
                 return

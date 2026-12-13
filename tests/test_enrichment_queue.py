@@ -93,6 +93,37 @@ class EnrichmentQueueTests(unittest.TestCase):
             self.assertIsNone(restored.claim_next(self.now))
             self.assertEqual(restored.claim_next(retry_at).fr24_id, "retry")
 
+    def test_persistence_failure_rolls_back_enqueue(self):
+        class BrokenStore:
+            def load(self):
+                return None
+            def save(self, state):
+                raise OSError("archive unavailable")
+
+        queue = EnrichmentQueue(state_store=BrokenStore())
+        with self.assertRaisesRegex(OSError, "archive unavailable"):
+            queue.enqueue("not-saved", now=self.now)
+        self.assertEqual(queue.stats()["pending"], 0)
+
+    def test_persistence_failure_rolls_back_claim(self):
+        class SwitchableStore:
+            def __init__(self):
+                self.fail = False
+            def load(self):
+                return None
+            def save(self, state):
+                if self.fail:
+                    raise OSError("archive unavailable")
+
+        store = SwitchableStore()
+        queue = EnrichmentQueue(state_store=store)
+        queue.enqueue("job", now=self.now)
+        store.fail = True
+        with self.assertRaises(OSError):
+            queue.claim_next(self.now)
+        self.assertEqual(queue.stats()["pending"], 1)
+        self.assertEqual(queue.stats()["running"], 0)
+
     def test_invalid_persisted_schema_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "queue.json"

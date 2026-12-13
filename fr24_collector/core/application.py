@@ -67,6 +67,14 @@ class ApplicationCore:
         with self._lock:
             return self._state
 
+    @property
+    def can_start(self) -> bool:
+        with self._lock:
+            return (
+                self._state not in {ApplicationState.STARTING, ApplicationState.RUNNING, ApplicationState.STOPPING}
+                and (not self.closeables or not self._closeables_closed)
+            )
+
     def worker_status(self) -> tuple[WorkerSnapshot, ...]:
         with self._lock:
             return tuple(

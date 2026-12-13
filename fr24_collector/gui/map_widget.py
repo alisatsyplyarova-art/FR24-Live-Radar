@@ -51,6 +51,11 @@ else:
             if cache_limit_mb < 32:
                 raise ValueError("Map cache limit must be at least 32 MB")
             self._ready = False
+            self._tile_url = tile_url
+            self._attribution = attribution
+            self._center = center
+            self._zoom = zoom
+            self._max_zoom = 19
             self._pending_flights: list[dict[str, Any]] = []
             self._profile = QWebEngineProfile("FR24CollectorMap", self)
             if cache_directory is not None:
@@ -116,6 +121,28 @@ else:
 
         def clear_track(self) -> None:
             self._run_js("window.fr24Map.clearTrack();")
+
+        def set_provider(
+            self,
+            *,
+            tile_url: str,
+            attribution: str,
+            max_zoom: int = 19,
+        ) -> None:
+            self._tile_url = tile_url
+            self._attribution = attribution
+            self._max_zoom = max_zoom
+            self._ready = False
+            self.view.setHtml(
+                build_map_html(
+                    tile_url=self._tile_url,
+                    attribution=self._attribution,
+                    center=self._center,
+                    zoom=self._zoom,
+                    max_zoom=self._max_zoom,
+                ),
+                QUrl("https://fr24-collector.local/"),
+            )
 
         def remove_flight(self, fr24_id: str) -> None:
             identifier = json.dumps(str(fr24_id))

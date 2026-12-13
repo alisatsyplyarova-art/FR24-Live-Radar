@@ -58,6 +58,7 @@ def aircraft_to_dict(aircraft: Aircraft) -> dict[str, Any]:
         "flight_ids": sorted(aircraft.flight_ids),
         "first_seen": aircraft.first_seen.isoformat(),
         "last_seen": aircraft.last_seen.isoformat(),
+        "icao24_metadata": field_to_dict(aircraft.icao24_metadata),
     }
 
 
@@ -74,6 +75,7 @@ def aircraft_from_dict(data: dict[str, Any]) -> Aircraft:
         flight_ids=set(data.get("flight_ids", [])),
         first_seen=_datetime(data["first_seen"]),
         last_seen=_datetime(data["last_seen"]),
+        icao24_metadata=field_from_dict(data.get("icao24_metadata")),
     )
 
 
@@ -98,6 +100,7 @@ def flight_to_dict(flight: Flight) -> dict[str, Any]:
         "last_details_update": flight.last_details_update.isoformat() if flight.last_details_update else None,
         "completed_at": flight.completed_at.isoformat() if flight.completed_at else None,
         "conflicts": flight.conflicts,
+        "aircraft_icao24_metadata": field_to_dict(flight.aircraft_icao24_metadata),
         "field_metadata": {},
     }
     result["field_metadata"] = {name: field_to_dict(getattr(flight, name)) for name in _FLIGHT_FIELD_NAMES}
@@ -120,6 +123,7 @@ def flight_from_dict(data: dict[str, Any]) -> Flight:
         last_details_update=_datetime(data.get("last_details_update")),
         completed_at=_datetime(data.get("completed_at")),
         conflicts=list(data.get("conflicts", [])),
+        aircraft_icao24_metadata=field_from_dict(data.get("aircraft_icao24_metadata")),
         **kwargs,
     )
 

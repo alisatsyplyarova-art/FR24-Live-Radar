@@ -29,7 +29,7 @@
 - [x] Settings schema + validation (migration framework ещё требуется).
 - [x] Domain models, identity rules, lifecycle guards, provenance merge.
 - [x] EventBus foundation.
-- [ ] ApplicationCore lifecycle wiring.
+- [x] ApplicationCore worker lifecycle, error backoff, graceful stop and closeable resource shutdown.
 - [ ] Structured logging и полный secret redaction audit.
 
 ### Phase 2 — доменные модели

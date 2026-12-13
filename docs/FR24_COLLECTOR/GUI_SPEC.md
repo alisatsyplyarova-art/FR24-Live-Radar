@@ -234,4 +234,4 @@ All settings are stored in config/settings.json (except credentials/secrets, whi
 - Archive controls: asynchronous combined preview/apply for Track JSONL and verified processed raw BIN retention; backup create/verify/restore.
 - `services/runtime.py`: runtime factory reads settings/HAR, builds scheduler, shared HTTP/2 transport/rate limiter/retry, persistent enrichment queue, archive repositories/writer, raw capture store/retention, backup manager and ApplicationCore. Cookie/Authorization from HAR are discarded.
 - If HAR path or radar areas are not configured, GUI opens in configuration mode; after saving settings runtime is created automatically.
-- Remaining: multi-condition filters, numeric-aware sorting/configurable columns, detailed provenance/conflict panels, advanced Analysis charts, structured log viewer, Windows packaging and clean-machine validation.
+- Remaining: multi-condition filters, numeric-aware sorting/configurable columns, detailed provenance/conflict panels, advanced Analysis charts, structured log viewer, Windows 10/11 clean-machine validation and interactive GUI regression checks. CI one-file packaging and smoke-test are verified.

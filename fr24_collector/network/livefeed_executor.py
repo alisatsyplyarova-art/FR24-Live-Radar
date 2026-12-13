@@ -11,7 +11,7 @@ from email.utils import parsedate_to_datetime
 import time
 from typing import Callable, Mapping
 
-from ..decoder.livefeed import DecodedLiveFeed, decode_livefeed_body
+from ..decoder.livefeed import GrpcRpcError, decode_livefeed_body
 from .rate_limiter import RateLimiter
 from .retry import RetryManager
 from .transport import Http2Transport, TransportResponse
@@ -94,6 +94,15 @@ class LiveFeedExecutor:
             else:
                 try:
                     decoded = decode_livefeed_body(response.content, request_index)
+                except GrpcRpcError as exc:
+                    decision = self.retry_manager.decide(
+                        attempt=attempt, grpc_status=exc.status,
+                    )
+                    if decision.retry:
+                        self.sleeper(decision.delay_seconds)
+                        attempt += 1
+                        continue
+                    raise LiveFeedRequestError(f"LiveFeed RPC failed: {exc}") from exc
                 except Exception as exc:
                     raise LiveFeedRequestError(f"LiveFeed response decode failed: {exc}") from exc
                 return decoded

@@ -80,7 +80,7 @@ def build_track(
         return []
 
     if source_frame is None:
-        source_frame = feed.source.http_record_index if feed.source else -1
+        source_frame = feed.source.frame_index if feed.source else -1
 
     base_time = feed.field_15
     points: list[TrackPoint] = []

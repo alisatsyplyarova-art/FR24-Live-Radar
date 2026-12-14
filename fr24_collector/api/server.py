@@ -101,14 +101,26 @@ class CollectorApiServer:
 
     def urls(self) -> list[str]:
         port = self.bound_port
-        addresses = {"127.0.0.1"}
-        try:
-            for result in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-                address = result[4][0]
-                if not ipaddress.ip_address(address).is_loopback:
-                    addresses.add(address)
-        except OSError:
-            pass
+        if self.host not in {"0.0.0.0", "::"}:
+            addresses = {self.host}
+        else:
+            addresses = {"127.0.0.1"}
+            try:
+                for result in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+                    address = result[4][0]
+                    if not ipaddress.ip_address(address).is_loopback:
+                        addresses.add(address)
+            except OSError:
+                pass
+            try:
+                # UDP connect selects the LAN interface without sending a packet.
+                with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+                    probe.connect(("192.0.2.1", 80))
+                    address = probe.getsockname()[0]
+                    if address and not ipaddress.ip_address(address).is_loopback:
+                        addresses.add(address)
+            except OSError:
+                pass
         return [f"http://{address}:{port}" for address in sorted(addresses)]
 
     def _current_flights(self, now: float) -> list[tuple[Any, dict[str, Any]]]:

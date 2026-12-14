@@ -187,6 +187,12 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
       }});
     }},
     selectFlight: selectFlight,
+    fireFlightMarkerClick: function(id) {{
+      const marker = markers.get(String(id));
+      if (!marker) return false;
+      marker.fire('click');
+      return true;
+    }},
     setAirports: function(items) {{
       airportLayer.clearLayers();
       (items || []).forEach(airport => {{

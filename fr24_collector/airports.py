@@ -66,6 +66,15 @@ def bundled_airports() -> list[dict]:
         for a in WORLD_MAJOR
     ]
 
+def _sort_airports(items: list[dict]) -> list[dict]:
+    """Sort airports by city and then by airport name, ignoring case."""
+    return sorted(items, key=lambda item: (
+        str(item.get("municipality") or "").strip().casefold(),
+        str(item.get("name") or "").strip().casefold(),
+        str(item.get("country") or "").strip().casefold(),
+    ))
+
+
 def _unique_airports(items: list[dict]) -> list[dict]:
     unique = {}
     for item in items:
@@ -83,12 +92,12 @@ def load_airports(cache_path: str | Path) -> list[dict]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(data, list):
-            return _unique_airports(
+            return _sort_airports(_unique_airports(
                 bundled_airports() + [item for item in data if isinstance(item, dict)]
-            )
+            ))
     except (OSError, json.JSONDecodeError):
         pass
-    return bundled_airports()
+    return _sort_airports(bundled_airports())
 
 def download_airport_catalog(cache_path: str | Path, timeout: int = 30) -> list[dict]:
     request = Request(OURAIRPORTS_URL, headers={"User-Agent": "FR24Collector/0.1"})
@@ -123,7 +132,7 @@ def download_airport_catalog(cache_path: str | Path, timeout: int = 30) -> list[
     path = Path(cache_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
-    return records
+    return _sort_airports(records)
 
 
 def download_russian_airports(cache_path: str | Path, timeout: int = 30) -> list[dict]:

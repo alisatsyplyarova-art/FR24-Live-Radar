@@ -66,6 +66,16 @@ def bundled_airports() -> list[dict]:
         for a in WORLD_MAJOR
     ]
 
+def _unique_airports(items: list[dict]) -> list[dict]:
+    unique = {}
+    for item in items:
+        key = item.get("icao") or item.get("ident") or (
+            item.get("name"), item.get("latitude"), item.get("longitude")
+        )
+        unique[key] = item
+    return list(unique.values())
+
+
 def load_airports(cache_path: str | Path) -> list[dict]:
     path = Path(cache_path)
     if not path.exists():
@@ -73,7 +83,9 @@ def load_airports(cache_path: str | Path) -> list[dict]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(data, list):
-            return bundled_airports() + [item for item in data if isinstance(item, dict)]
+            return _unique_airports(
+                bundled_airports() + [item for item in data if isinstance(item, dict)]
+            )
     except (OSError, json.JSONDecodeError):
         pass
     return bundled_airports()
@@ -107,12 +119,7 @@ def download_airport_catalog(cache_path: str | Path, timeout: int = 30) -> list[
         item["ident"] = row.get("ident", "")
         records.append(item)
     records.sort(key=lambda item: (item["country"], item["municipality"], item["name"]))
-    merged = bundled_airports() + records
-    unique = {}
-    for item in merged:
-        key = item.get("icao") or item.get("ident") or (item.get("name"), item.get("latitude"), item.get("longitude"))
-        unique[key] = item
-    records = list(unique.values())
+    records = _unique_airports(bundled_airports() + records)
     path = Path(cache_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -4,12 +4,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
+import logging
 import math
 import threading
 import time
 from typing import Any, Iterable
 
+from .diagnostics import redact_sensitive_text
 from .events import DomainEvent, EventBus
+
+
+logger = logging.getLogger("fr24_collector.core.application")
 
 
 class ApplicationState(str, Enum):
@@ -154,7 +159,8 @@ class ApplicationCore:
                 if wait_seconds:
                     self._stop_event.wait(wait_seconds if result is not None else idle_seconds)
             except Exception as exc:
-                message = f"{type(exc).__name__}: {exc}"
+                message = redact_sensitive_text(f"{type(exc).__name__}: {exc}")
+                logger.exception("Worker %s cycle failed", name)
                 with self._lock:
                     self._stats[name]["last_error"] = message
                     self._stats[name]["last_cycle_at"] = datetime.now(timezone.utc)
@@ -202,6 +208,7 @@ class ApplicationCore:
                 self._closeables_closed = close_error is None
             self._state = ApplicationState.ERROR if close_error else ApplicationState.STOPPED
         if close_error is not None:
+            logger.error("Application resource shutdown failed: %s", close_error, exc_info=close_error)
             self.event_bus.publish(DomainEvent(
                 "ApplicationShutdownError",
                 payload={"error_type": type(close_error).__name__, "message": str(close_error)},

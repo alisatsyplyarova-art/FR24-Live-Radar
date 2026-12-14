@@ -53,6 +53,19 @@ class SettingsTests(unittest.TestCase):
         with self.assertRaises(SettingsError):
             validate_settings(data)
 
+    def test_collector_api_defaults_and_validation(self):
+        self.assertTrue(DEFAULT_SETTINGS["api"]["enabled"])
+        self.assertEqual(DEFAULT_SETTINGS["api"]["host"], "0.0.0.0")
+        self.assertEqual(DEFAULT_SETTINGS["api"]["port"], 8767)
+        data = json.loads(json.dumps(DEFAULT_SETTINGS))
+        data["api"]["port"] = 70000
+        with self.assertRaises(SettingsError):
+            validate_settings(data)
+        data = json.loads(json.dumps(DEFAULT_SETTINGS))
+        data["api"]["enabled"] = "yes"
+        with self.assertRaises(SettingsError):
+            validate_settings(data)
+
     def test_map_defaults_select_online_osm_provider(self):
         self.assertEqual(DEFAULT_SETTINGS["map"]["provider"], "openstreetmap")
         self.assertTrue(DEFAULT_SETTINGS["map"]["tile_url"].startswith("https://"))

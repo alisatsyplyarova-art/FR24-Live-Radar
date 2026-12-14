@@ -220,6 +220,7 @@ else:
                 cache_limit_mb=int(map_settings.get("tile_cache_limit_mb", 512)),
             )
             self.map_widget.flightSelected.connect(self._select_flight)
+            self.map_widget.airportSelected.connect(self._select_airport_by_code)
             self.map_widget.mapReady.connect(self._show_airports_on_map)
             splitter.addWidget(self.map_widget)
 
@@ -913,6 +914,20 @@ else:
             index = next((i for i, item in enumerate(self._airport_catalog) if item is airport), -1)
             if index >= 0:
                 self._select_radar_airport(index)
+
+        def _select_airport_by_code(self, code: str) -> None:
+            normalized = str(code).strip().casefold()
+            if not normalized:
+                return
+            for index, airport in enumerate(self._airport_catalog):
+                identifiers = {
+                    str(airport.get(key) or "").casefold()
+                    for key in ("icao", "ident", "iata")
+                }
+                if normalized in identifiers:
+                    self.airport_combo.setCurrentIndex(index)
+                    self._select_radar_airport(index)
+                    return
 
         def _select_radar_airport(self, index: int) -> None:
             airport = self.airport_combo.itemData(index)

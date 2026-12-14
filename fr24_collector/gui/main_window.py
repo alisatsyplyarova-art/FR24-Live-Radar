@@ -1480,13 +1480,29 @@ else:
             return value.value if value is not None else None
 
         def _flight_payload(self, flight) -> dict[str, Any]:
+            icao24 = flight.aircraft_icao24
+            aircraft = None
+            if icao24 and self.aircraft_repository is not None:
+                try:
+                    aircraft = self.aircraft_repository.get_optional(icao24)
+                except Exception:
+                    aircraft = None
+            registration = self._field_value(flight, "registration")
+            aircraft_type = self._field_value(flight, "aircraft_type")
+            if aircraft is not None:
+                registration = registration or (
+                    aircraft.registration.value if aircraft.registration else None
+                )
+                aircraft_type = aircraft_type or (
+                    aircraft.aircraft_type.value if aircraft.aircraft_type else None
+                )
             return {
-                "fr24_id": flight.fr24_id,
-                "icao24": flight.aircraft_icao24,
+                "fr24_id": str(flight.fr24_id),
+                "icao24": icao24,
                 "callsign": self._field_value(flight, "callsign"),
                 "flight_number": self._field_value(flight, "flight_number"),
-                "registration": self._field_value(flight, "registration"),
-                "aircraft_type": self._field_value(flight, "aircraft_type"),
+                "registration": registration,
+                "aircraft_type": aircraft_type,
                 "origin": self._field_value(flight, "origin"),
                 "destination": self._field_value(flight, "destination"),
                 "latitude": self._field_value(flight, "latitude"),

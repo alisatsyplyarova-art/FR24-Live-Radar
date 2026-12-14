@@ -98,6 +98,15 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
   const airportLayer = L.layerGroup().addTo(map);
   let selectedId = null;
   let trackLayer = null;
+  let pendingFlightSelection = null;
+  function sendFlightSelection(selection) {{
+    if (window.fr24Bridge) {{
+      window.fr24Bridge.selectFlight(selection.id, JSON.stringify(selection.flight || {{}}));
+      pendingFlightSelection = null;
+    }} else {{
+      pendingFlightSelection = selection;
+    }}
+  }}
   function escapeHtml(value) {{
     return String(value ?? '').replace(/[&<>"']/g, ch => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[ch]));
   }}
@@ -117,9 +126,7 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
   }}
   function selectFlight(id, flight) {{
     highlightFlight(id);
-    if (window.fr24Bridge) {{
-      window.fr24Bridge.selectFlight(selectedId, JSON.stringify(flight || {{}}));
-    }}
+    sendFlightSelection({{ id:selectedId, flight:flight || {{}} }});
   }}
   function flightIcon(track, selected) {{
     const heading = Number.isFinite(Number(track)) ? ((Number(track) % 360) + 360) % 360 : 0;
@@ -232,7 +239,10 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
   }});
 
   if (window.qt && window.qt.webChannelTransport && window.QWebChannel) {{
-    new QWebChannel(qt.webChannelTransport, channel => {{ window.fr24Bridge = channel.objects.bridge; }});
+    new QWebChannel(qt.webChannelTransport, channel => {{
+      window.fr24Bridge = channel.objects.bridge;
+      if (pendingFlightSelection) sendFlightSelection(pendingFlightSelection);
+    }});
   }}
 }})();
 </script>

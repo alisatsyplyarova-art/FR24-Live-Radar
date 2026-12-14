@@ -78,22 +78,27 @@ def load_airports(cache_path: str | Path) -> list[dict]:
         pass
     return bundled_airports()
 
-def download_russian_airports(cache_path: str | Path, timeout: int = 30) -> list[dict]:
+def download_airport_catalog(cache_path: str | Path, timeout: int = 30) -> list[dict]:
     request = Request(OURAIRPORTS_URL, headers={"User-Agent": "FR24Collector/0.1"})
     with urlopen(request, timeout=timeout) as response:
         raw = response.read().decode("utf-8-sig")
     reader = csv.DictReader(io.StringIO(raw))
     records = []
     for row in reader:
-        if row.get("iso_country") != "RU" or row.get("type") not in {
+        airport_type = row.get("type", "")
+        country_code = row.get("iso_country", "")
+        is_russian_airport = country_code == "RU" and airport_type in {
             "large_airport", "medium_airport", "small_airport", "heliport", "seaplane_base"
-        }:
+        }
+        is_world_major = airport_type == "large_airport"
+        if not (is_russian_airport or is_world_major):
             continue
         try:
             item = _record({
                 "icao": row.get("ident", "") if len(row.get("ident", "")) == 4 else "",
                 "iata": row.get("iata_code", ""), "name": row.get("name", ""),
-                "municipality": row.get("municipality", ""), "country": "Russia",
+                "municipality": row.get("municipality", ""),
+                "country": "Russia" if country_code == "RU" else row.get("iso_country", ""),
                 "latitude": row.get("latitude_deg"), "longitude": row.get("longitude_deg"),
                 "type": row.get("type", ""),
             })
@@ -101,8 +106,19 @@ def download_russian_airports(cache_path: str | Path, timeout: int = 30) -> list
             continue
         item["ident"] = row.get("ident", "")
         records.append(item)
-    records.sort(key=lambda item: (item["municipality"], item["name"]))
+    records.sort(key=lambda item: (item["country"], item["municipality"], item["name"]))
+    merged = bundled_airports() + records
+    unique = {}
+    for item in merged:
+        key = item.get("icao") or item.get("ident") or (item.get("name"), item.get("latitude"), item.get("longitude"))
+        unique[key] = item
+    records = list(unique.values())
     path = Path(cache_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
-    return bundled_airports() + records
+    return records
+
+
+def download_russian_airports(cache_path: str | Path, timeout: int = 30) -> list[dict]:
+    """Backward-compatible alias for the expanded airport catalog downloader."""
+    return download_airport_catalog(cache_path, timeout=timeout)

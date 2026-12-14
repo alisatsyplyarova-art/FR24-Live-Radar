@@ -113,6 +113,10 @@ else:
             self._build_analysis_tab()
             self._build_settings_tab()
             self._load_initial_archive()
+            self.live_map_timer = QTimer(self)
+            self.live_map_timer.setInterval(15000)
+            self.live_map_timer.timeout.connect(self._refresh_live_map)
+            self.live_map_timer.start()
             self.statusBar().showMessage("Сборщик остановлен")
             if self.application_core is None:
                 self._set_runtime_status("LiveFeed не подключён: укажите HAR в Настройки, выберите аэропорт и нажмите «Запустить сбор»")
@@ -1450,6 +1454,7 @@ else:
                 "squawk": self._field_value(flight, "squawk"),
                 "on_ground": self._field_value(flight, "on_ground"),
                 "last_seen": flight.last_seen.isoformat() if flight.last_seen else None,
+                "status": flight.status.value,
             }
 
         @Slot(object)
@@ -1546,18 +1551,38 @@ else:
             ]
             self._fill_flight_table(self.radar_table, rows)
             self._fill_flight_table(self.flights_table, filtered)
-            self.map_widget.update_flights([
-                {
-                    "fr24_id": item.get("fr24_id"),
-                    "callsign": item.get("callsign"),
-                    "flight_number": item.get("flight_number"),
-                    "latitude": item.get("latitude"),
-                    "longitude": item.get("longitude"),
-                }
-                for item in rows
-            ])
+            self._refresh_live_map()
             if self._selected_flight_id:
                 self._show_flight_details(self._selected_flight_id)
+
+        def _refresh_live_map(self) -> None:
+            now = datetime.now(timezone.utc)
+            live_flights = []
+            for item in self._flights.values():
+                if item.get("status") != "active":
+                    continue
+                if item.get("latitude") is None or item.get("longitude") is None:
+                    continue
+                raw_seen = item.get("last_seen")
+                if not raw_seen:
+                    continue
+                try:
+                    last_seen = datetime.fromisoformat(str(raw_seen).replace("Z", "+00:00"))
+                    if last_seen.tzinfo is None:
+                        last_seen = last_seen.replace(tzinfo=timezone.utc)
+                    age_seconds = (now - last_seen.astimezone(timezone.utc)).total_seconds()
+                except (TypeError, ValueError):
+                    continue
+                if 0 <= age_seconds <= 120:
+                    live_flights.append({
+                        "fr24_id": item.get("fr24_id"),
+                        "callsign": item.get("callsign"),
+                        "flight_number": item.get("flight_number"),
+                        "latitude": item.get("latitude"),
+                        "longitude": item.get("longitude"),
+                        "last_seen": raw_seen,
+                    })
+            self.map_widget.update_flights(live_flights)
 
         def _fill_flight_table(self, table: QTableWidget, rows: list[dict[str, Any]]) -> None:
             selected = self._selected_flight_id

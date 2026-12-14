@@ -1496,10 +1496,17 @@ else:
                     except Exception as exc:
                         self._set_runtime_status(f"Настройки сохранены; runtime не запущен: {exc}")
             elif self.application_core is not None and runtime_changed:
-                self.statusBar().showMessage(
-                    "Настройки сохранены. Остановите сборщик, чтобы пересоздать runtime с новыми параметрами.",
-                    10000,
-                )
+                if self.runtime_factory is not None and getattr(self.application_core, "can_start", False):
+                    self._stop_collection()
+                    self.statusBar().showMessage(
+                        "Настройки сохранены; runtime пересоздан с новыми параметрами.",
+                        7000,
+                    )
+                else:
+                    self.statusBar().showMessage(
+                        "Настройки сохранены. Остановите сборщик, чтобы пересоздать runtime с новыми параметрами.",
+                        10000,
+                    )
             else:
                 self.statusBar().showMessage("Настройки сохранены", 5000)
 

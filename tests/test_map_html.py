@@ -27,7 +27,7 @@ class MapHtmlTests(unittest.TestCase):
         self.assertIn("rotate(' + heading + 'deg)", html)
         self.assertIn('fill="#F8C024"', html)
         self.assertIn('stroke="#b07bff"', html)
-        self.assertIn("marker.on('click', () => selectFlight(id, marker._fr24Flight))", html)
+        self.assertIn("marker.on('click', () => {{ selectFlight(id, marker._fr24Flight); marker.openTooltip(); }});", html)
         self.assertIn("function flightCard(flight)", html)
         self.assertIn("marker._fr24Flight = flight", html)
         self.assertIn("window.fr24Bridge.selectFlight(selectedId, JSON.stringify(flight || {}))", html)

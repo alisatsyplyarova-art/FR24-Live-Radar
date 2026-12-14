@@ -9,10 +9,10 @@ import re
 
 _SECRET_VALUE = re.compile(
     r"""(?ix)
-    (\b(?:cookie|set-cookie|authorization|proxy-authorization|x-api-key|
-       api[_-]?key|access[_-]?token|refresh[_-]?token|token|password|secret)\b
+    (["']?\b(?:cookie|set-cookie|authorization|proxy-authorization|x-api-key|
+       api[_-]?key|access[_-]?token|refresh[_-]?token|token|password|secret)\b["']?
        \s*[:=]\s*)
-    (?:"[^"]*"|'[^']*'|[^\s,;]+)
+    (?:"[^"]*"|'[^']*'|Bearer\s+[^\s,;&]+|[^\s,;&]+)
     """
 )
 _QUERY_SECRET = re.compile(

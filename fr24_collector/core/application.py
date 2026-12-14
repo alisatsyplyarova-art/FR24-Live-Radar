@@ -208,7 +208,7 @@ class ApplicationCore:
                 self._closeables_closed = close_error is None
             self._state = ApplicationState.ERROR if close_error else ApplicationState.STOPPED
         if close_error is not None:
-            logger.error("Application resource shutdown failed: %s", close_error, exc_info=close_error)
+            logger.error("Application resource shutdown failed: %s", redact_sensitive_text(str(close_error)))
             self.event_bus.publish(DomainEvent(
                 "ApplicationShutdownError",
                 payload={"error_type": type(close_error).__name__, "message": str(close_error)},

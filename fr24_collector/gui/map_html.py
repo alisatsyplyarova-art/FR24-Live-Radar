@@ -154,7 +154,9 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
           marker.setLatLng(point);
           marker.setIcon(flightIcon(flight.track));
         }}
-        marker.bindTooltip(flightCard(flight), {{ permanent:true, direction:'right', className:'flight-card-tooltip', opacity:0.97, offset:[10,0] }});
+        const card = flightCard(flight);
+        if (marker.getTooltip()) marker.setTooltipContent(card);
+        else marker.bindTooltip(card, {{ permanent:true, direction:'right', className:'flight-card-tooltip', opacity:0.97, offset:[10,0] }});
       }});
       markers.forEach((marker, id) => {{
         if (!visibleIds.has(id)) {{ map.removeLayer(marker); markers.delete(id); }}

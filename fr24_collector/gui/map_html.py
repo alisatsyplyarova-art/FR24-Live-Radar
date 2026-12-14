@@ -238,12 +238,24 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
     window.fr24Bridge.updateView(center.lat, center.lng, map.getZoom());
   }});
 
-  if (window.qt && window.qt.webChannelTransport && window.QWebChannel) {{
-    new QWebChannel(qt.webChannelTransport, channel => {{
-      window.fr24Bridge = channel.objects.bridge;
-      if (pendingFlightSelection) sendFlightSelection(pendingFlightSelection);
-    }});
+  let bridgeInitializing = false;
+  let bridgeReady = false;
+  function initializeBridge(attempt) {{
+    if (bridgeReady || bridgeInitializing) return;
+    const transport = (typeof qt !== 'undefined' && qt.webChannelTransport) ? qt.webChannelTransport : null;
+    if (typeof QWebChannel !== 'undefined' && transport) {{
+      bridgeInitializing = true;
+      new QWebChannel(transport, channel => {{
+        window.fr24Bridge = channel.objects.bridge;
+        bridgeReady = Boolean(window.fr24Bridge);
+        bridgeInitializing = false;
+        if (pendingFlightSelection) sendFlightSelection(pendingFlightSelection);
+      }});
+      return;
+    }}
+    if (attempt < 50) window.setTimeout(() => initializeBridge(attempt + 1), 100);
   }}
+  initializeBridge(0);
 }})();
 </script>
 </body>

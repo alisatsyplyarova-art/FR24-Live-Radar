@@ -67,7 +67,10 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
 .leaflet-container {{ font-family: sans-serif; }}
 .leaflet-control-attribution {{ font-size: 10px; }}
 .plane-div-icon {{ background: transparent; border: 0; }}
-.plane-marker {{ width: 28px; height: 28px; display:flex; align-items:center; justify-content:center; color:#124b82; font-size:25px; line-height:28px; text-shadow:0 0 2px #fff, 1px 1px 2px #fff; transform-origin:50% 50%; }}
+.plane-marker {{ width:42px; height:42px; position:relative; display:flex; align-items:center; justify-content:center; pointer-events:auto; }}
+.plane-marker::after {{ content:''; display:none; position:absolute; inset:2px; border:2px dashed #ff9b32; border-radius:4px; filter:drop-shadow(0 0 2px #172b3d); pointer-events:none; }}
+.plane-marker.selected::after {{ display:block; }}
+.plane-body {{ width:34px; height:38px; overflow:visible; transform-origin:50% 50%; filter:drop-shadow(0 1px 2px rgba(0,0,0,.9)); pointer-events:none; }}
 .flight-card-tooltip {{ background:rgba(255,255,255,.96); border:1px solid #315a7d; border-radius:5px; box-shadow:0 1px 5px rgba(0,0,0,.35); color:#172b3d; padding:4px 7px; white-space:normal; min-width:105px; max-width:190px; font-size:11px; line-height:1.35; }}
 .flight-card-tooltip:before {{ display:none; }}
 .flight-card-title {{ font-weight:700; color:#123e63; }}
@@ -95,6 +98,15 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
   const airportLayer = L.layerGroup().addTo(map);
   let selectedId = null;
   let trackLayer = null;
+  let pendingFlightSelection = null;
+  function sendFlightSelection(selection) {{
+    if (window.fr24Bridge) {{
+      window.fr24Bridge.selectFlight(selection.id, JSON.stringify(selection.flight || {{}}));
+      pendingFlightSelection = null;
+    }} else {{
+      pendingFlightSelection = selection;
+    }}
+  }}
   function escapeHtml(value) {{
     return String(value ?? '').replace(/[&<>"']/g, ch => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[ch]));
   }}
@@ -106,19 +118,29 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
   }}
   function highlightFlight(id) {{
     selectedId = String(id);
-    markers.forEach((marker, key) => marker.setZIndexOffset(key === selectedId ? 1000 : 0));
+    markers.forEach((marker, key) => {{
+      marker.setZIndexOffset(key === selectedId ? 1000 : 0);
+      const flight = marker._fr24Flight || {{}};
+      marker.setIcon(flightIcon(flight.track, key === selectedId));
+    }});
   }}
-  function selectFlight(id) {{
+  function selectFlight(id, flight) {{
     highlightFlight(id);
-    if (window.fr24Bridge) window.fr24Bridge.selectFlight(selectedId);
+    sendFlightSelection({{ id:selectedId, flight:flight || {{}} }});
   }}
-  function flightIcon(track) {{
+  function flightIcon(track, selected) {{
     const heading = Number.isFinite(Number(track)) ? ((Number(track) % 360) + 360) % 360 : 0;
-    return L.divIcon({{ className:'plane-div-icon', iconSize:[28,28], iconAnchor:[14,14],
-      html:'<div class="plane-marker" style="transform:rotate(' + heading + 'deg)"><svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true"><path d="M12 1.5 15 10l7 3v3l-7-1.5-1 6.5 3 2v1.5L12 23l-5 1.5V23l3-2-1-6.5L2 16v-3l7-3z" fill="currentColor" stroke="#fff" stroke-width=".65" stroke-linejoin="round"/></svg></div>' }});
+    const selectedClass = selected ? ' selected' : '';
+    const plane = '<svg class="plane-body" viewBox="-16 -24 32 48" aria-hidden="true" style="transform:rotate(' + heading + 'deg)">' +
+      '<line x1="0" y1="-17" x2="0" y2="-24" stroke="#b07bff" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<polygon points="0,-16 2,-10 2,-4 12,5 12,2 2,-4 2,9 5,13 5,15 0,13 -5,15 -5,13 -2,9 -2,-4 -12,2 -12,5 -2,-4 -2,-10" fill="#F8C024" stroke="#4b3a0b" stroke-width=".8" stroke-linejoin="round"/>' +
+      '</svg>';
+    return L.divIcon({{ className:'plane-div-icon', iconSize:[42,42], iconAnchor:[21,21],
+      html:'<div class="plane-marker' + selectedClass + '">' + plane + '</div>' }});
   }}
   function flightCard(flight) {{
-    const fields = flight.card_fields || {{ callsign:true, speed:true, altitude:true, origin:true, destination:true }};
+    const fields = Object.assign({{ callsign:true, speed:true, altitude:true, origin:true, destination:true,
+      flight_number:false, aircraft_type:false, registration:false, icao24:false }}, flight.card_fields || {{}});
     const rows = [];
     const add = (enabled, label, value, suffix) => {{
       if (!enabled) return;
@@ -147,22 +169,30 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
         const point = [Number(flight.latitude), Number(flight.longitude)];
         let marker = markers.get(id);
         if (!marker) {{
-          marker = L.marker(point, {{ icon:flightIcon(flight.track), keyboard:true, title:flight.callsign || id }}).addTo(map);
-          marker.on('click', () => selectFlight(id));
+          marker = L.marker(point, {{ icon:flightIcon(flight.track, id === selectedId), keyboard:true, title:flight.callsign || id }}).addTo(map);
+          marker.on('click', () => {{ selectFlight(id, marker._fr24Flight); marker.openTooltip(); }});
           markers.set(id, marker);
         }} else {{
           marker.setLatLng(point);
-          marker.setIcon(flightIcon(flight.track));
         }}
+        marker._fr24Flight = flight;
+        marker.setIcon(flightIcon(flight.track, id === selectedId));
+        marker.setZIndexOffset(id === selectedId ? 1000 : 0);
         const card = flightCard(flight);
         if (marker.getTooltip()) marker.setTooltipContent(card);
-        else marker.bindTooltip(card, {{ permanent:true, direction:'right', className:'flight-card-tooltip', opacity:0.97, offset:[10,0] }});
+        else marker.bindTooltip(card, {{ permanent:false, sticky:true, direction:'top', className:'flight-card-tooltip', opacity:0.97, offset:[0,-12] }});
       }});
       markers.forEach((marker, id) => {{
         if (!visibleIds.has(id)) {{ map.removeLayer(marker); markers.delete(id); }}
       }});
     }},
     selectFlight: selectFlight,
+    fireFlightMarkerClick: function(id) {{
+      const marker = markers.get(String(id));
+      if (!marker) return false;
+      marker.fire('click');
+      return true;
+    }},
     setAirports: function(items) {{
       airportLayer.clearLayers();
       (items || []).forEach(airport => {{
@@ -175,7 +205,12 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
         const marker = L.circleMarker([lat, lon], {{ radius: 4, color: '#183d2b', weight: 1, fillColor: '#55b879', fillOpacity: 0.9 }});
         marker.bindPopup('<b>' + name + '</b><br>' + escapeHtml(code) + '<br>' + city + (country ? ', ' + country : ''));
         marker.bindTooltip(escapeHtml(code || name));
-        marker.on('click', () => {{ if (window.fr24Bridge && code) window.fr24Bridge.selectAirport(String(airport.icao || airport.ident || airport.iata || '')); }});
+        marker.on('click', () => {{
+          const catalogIndex = Number(airport._catalog_index);
+          if (window.fr24Bridge && Number.isInteger(catalogIndex) && catalogIndex >= 0) {{
+            window.fr24Bridge.selectAirport(catalogIndex);
+          }}
+        }});
         marker.addTo(airportLayer);
       }});
     }},
@@ -209,9 +244,25 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
     window.fr24Bridge.updateView(center.lat, center.lng, map.getZoom());
   }});
 
-  if (window.qt && window.qt.webChannelTransport && window.QWebChannel) {{
-    new QWebChannel(qt.webChannelTransport, channel => {{ window.fr24Bridge = channel.objects.bridge; }});
+  let bridgeInitializing = false;
+  let bridgeReady = false;
+  function initializeBridge(attempt) {{
+    if (bridgeReady || bridgeInitializing) return;
+    const transport = (typeof qt !== 'undefined' && qt.webChannelTransport) ? qt.webChannelTransport : null;
+    if (typeof QWebChannel !== 'undefined' && transport) {{
+      bridgeInitializing = true;
+      new QWebChannel(transport, channel => {{
+        window.fr24Bridge = channel.objects.bridge;
+        bridgeReady = Boolean(window.fr24Bridge);
+        bridgeInitializing = false;
+        if (pendingFlightSelection) sendFlightSelection(pendingFlightSelection);
+        window.fr24Bridge.mapReady();
+      }});
+      return;
+    }}
+    if (attempt < 50) window.setTimeout(() => initializeBridge(attempt + 1), 100);
   }}
+  initializeBridge(0);
 }})();
 </script>
 </body>

@@ -24,17 +24,22 @@ except ImportError as exc:  # pragma: no cover - depends on optional desktop ext
             ) from _QT_IMPORT_ERROR
 else:
     class _MapBridge(QObject):
-        flightSelected = Signal(str)
-        airportSelected = Signal(str)
+        flightSelected = Signal(str, str)
+        airportSelected = Signal(int)
         viewChanged = Signal(float, float, int)
+        initialized = Signal()
 
-        @Slot(str)
-        def selectFlight(self, fr24_id: str) -> None:
-            self.flightSelected.emit(str(fr24_id))
+        @Slot()
+        def mapReady(self) -> None:
+            self.initialized.emit()
 
-        @Slot(str)
-        def selectAirport(self, code: str) -> None:
-            self.airportSelected.emit(str(code))
+        @Slot(str, str)
+        def selectFlight(self, fr24_id: str, payload_json: str) -> None:
+            self.flightSelected.emit(str(fr24_id), str(payload_json))
+
+        @Slot(int)
+        def selectAirport(self, catalog_index: int) -> None:
+            self.airportSelected.emit(int(catalog_index))
 
         @Slot(float, float, int)
         def updateView(self, latitude: float, longitude: float, zoom: int) -> None:
@@ -42,8 +47,8 @@ else:
 
 
     class MapWidget(QWidget):
-        flightSelected = Signal(str)
-        airportSelected = Signal(str)
+        flightSelected = Signal(str, str)
+        airportSelected = Signal(int)
         mapReady = Signal()
 
         def __init__(
@@ -95,6 +100,7 @@ else:
             self._bridge.flightSelected.connect(self.flightSelected.emit)
             self._bridge.airportSelected.connect(self.airportSelected.emit)
             self._bridge.viewChanged.connect(self._on_view_changed)
+            self._bridge.initialized.connect(self._on_map_ready)
             self._channel.registerObject("bridge", self._bridge)
             self._page.setWebChannel(self._channel)
 
@@ -115,9 +121,14 @@ else:
             )
 
         def _on_load_finished(self, ok: bool) -> None:
-            self._ready = bool(ok)
+            # loadFinished only means the HTML document loaded. Do not mark the
+            # map ready here: the WebChannel handshake may complete before or
+            # after this signal. _on_map_ready is the sole success path.
             if not ok:
-                return
+                self._ready = False
+
+        def _on_map_ready(self) -> None:
+            self._ready = True
             self.mapReady.emit()
             if self._pending_flights:
                 self.update_flights(self._pending_flights)

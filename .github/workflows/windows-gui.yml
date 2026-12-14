@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/fr24-collector-architecture
+      - feature/fr24-collector-gui-fixes
     paths:
       - "fr24_collector/**"
       - "tests/**"
@@ -44,8 +45,12 @@ jobs:
           $version = python -c "from fr24_collector import __version__; print(__version__)"
           "FR24COLLECTOR_VERSION=$version" >> $env:GITHUB_ENV
 
-      - name: Run unit tests
+      - name: Run unit and QtWebEngine map click integration tests
         shell: pwsh
+        env:
+          QTWEBENGINE_DISABLE_SANDBOX: "1"
+          QTWEBENGINE_CHROMIUM_FLAGS: "--disable-gpu"
+          FR24_RUN_WEBENGINE_TESTS: "1"
         run: python -m unittest discover -v
 
       - name: Build one-file Windows GUI executable

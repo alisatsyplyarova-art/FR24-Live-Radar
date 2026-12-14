@@ -12,9 +12,18 @@
   "radar": {
     "areas": []
   },
+  "api": {
+    "enabled": true,
+    "host": "0.0.0.0",
+    "port": 8767
+  },
   "map": {
-    "provider": "unset",
+    "provider": "openstreetmap",
+    "tile_url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    "attribution": "© OpenStreetMap contributors",
     "style": "default",
+    "max_zoom": 19,
+    "flight_marker_max_age_seconds": 300,
     "tile_cache_limit_mb": 512
   },
   "archive": {

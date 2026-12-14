@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import socket
 
 from fr24_collector.config.settings import DEFAULT_SETTINGS, save_settings
 from fr24_collector.network.har_template import LIVEFEED_URL
@@ -57,6 +58,9 @@ class RuntimeFactoryTests(unittest.TestCase):
         har_path.write_text(json.dumps(har), encoding="utf-8")
         settings = json.loads(json.dumps(DEFAULT_SETTINGS))
         settings["fr24"]["har_path"] = str(har_path)
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            settings["api"]["port"] = probe.getsockname()[1]
         if with_area:
             settings["radar"]["areas"] = [{
                 "area_id": "main",
@@ -85,6 +89,13 @@ class RuntimeFactoryTests(unittest.TestCase):
             self.assertEqual(len(transports), 1)
             self.assertIsNotNone(runtime.application_core.livefeed_service)
             self.assertIsNotNone(runtime.application_core.enrichment_service)
+            self.assertIsNotNone(runtime.api_server)
+            self.assertTrue(runtime.api_server.running)
+            self.assertTrue(any(url.endswith(f":{runtime.api_server.bound_port}") for url in runtime.api_server.urls()))
+            runtime.api_server.area_request_callback(54.91, 82.33, 50.0)
+            api_area = next(area for area in runtime.scheduler.areas if area.area_id == "api-v2")
+            self.assertAlmostEqual(api_area.radius_km, 92.6)
+            self.assertEqual(api_area.priority, 100)
             self.assertIsNotNone(runtime.application_core.maintenance_service)
             self.assertIsNotNone(runtime.raw_capture_retention_manager)
             self.assertIs(
@@ -109,6 +120,7 @@ class RuntimeFactoryTests(unittest.TestCase):
             self.assertNotIn("Authorization", service.headers)
             self.assertIn("content-type", {key.lower() for key in service.headers})
             self.assertTrue(runtime.application_core.stop(timeout=2))
+            self.assertFalse(runtime.api_server.running)
             self.assertTrue(transports[0].closed)
 
     def test_missing_har_or_radar_area_prevents_runtime_creation(self):

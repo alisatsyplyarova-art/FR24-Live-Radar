@@ -40,6 +40,14 @@ class CollectorApiTests(unittest.TestCase):
                 health = json.loads(response.read().decode("utf-8"))
             self.assertTrue(health["ok"])
             self.assertEqual(health["api_version"], 1)
+            self.assertEqual(health["status"], "ok")
+            self.assertEqual(health["aircraft"], 0)
+            self.assertIsInstance(health["now"], int)
+
+            with urlopen(base + "/aircraft", timeout=3) as response:
+                snapshot = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(snapshot["count"], 0)
+            self.assertEqual(snapshot["aircraft"], [])
 
             with urlopen(base + "/api/v1/status", timeout=3) as response:
                 status = json.loads(response.read().decode("utf-8"))

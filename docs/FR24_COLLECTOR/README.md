@@ -10,7 +10,7 @@
 - Базовая ветка: `main`. Изменения в `main` не вносились.
 - Рабочая локальная папка проекта: `C:\\FR24_Collector` (по состоянию на 2026-12-13).
 - Ветка создана от текущей `main`; существующие файлы и старый GUI не переписывались.
-- Реализованы domain/config/archive/network foundations, LiveFeed/FlightDetails services, runtime factory, ApplicationCore и базовый PySide6/QtWebEngine GUI shell с Leaflet online map. GUI функционально неполный; EXE packaging не реализован.
+- Реализованы domain/config/archive/network foundations, LiveFeed/FlightDetails services, runtime factory, ApplicationCore и PySide6/QtWebEngine GUI с Leaflet online map, аэропортовым каталогом, историей, анализом, резервным копированием и настройками. Версия 0.1.5. Windows one-file EXE уже собирался и проходил CI smoke-test; актуальная сборка после diagnostics logging проверяется отдельно.
 
 ## Обязательные правила работы
 
@@ -28,7 +28,8 @@
 
 ## Документы
 
-| [HANDOFF_2026-12-13.md](HANDOFF_2026-12-13.md) | Полная точка восстановления: архитектура, код, тесты, успешная Windows-сборка, ссылки, ограничения и следующий план |
+| [HANDOFF_2026-12-13.md](HANDOFF_2026-12-13.md) | Полная точка восстановления: архитектура, код, тесты, успешная Windows-сборка и ограничения |
+| [CHECKPOINT_2026-12-14.md](CHECKPOINT_2026-12-14.md) | Последний кодовый commit, diagnostics logging, 189 тестов и актуальный статус Windows CI |
 
 | Документ | Содержание |
 |---|---|
@@ -55,7 +56,7 @@
 
 ## Где продолжать
 
-Следующий этап: сохранить временный Windows artifact до истечения срока, провести пользовательскую проверку на чистой Windows 10/11, затем продолжить Flight/Aircraft detail/provenance, фильтры, structured logging и backup pruning. History, local Analysis, raw capture/track retention, backup/verify/restore и Windows CI EXE build/smoke-test уже реализованы.
+Следующий этап: завершить Windows build/smoke-test commit 99805b16, затем полный аудит маскирования секретов и диагностическую вкладку с состоянием worker-потоков. После этого — log viewer, Flight/Aircraft detail/provenance, фильтры, backup pruning и recovery tests. Ручная проверка на чистой Windows 10/11 остаётся отдельной задачей.
 
 ## Статусы
 
@@ -66,4 +67,4 @@
 - **ПРОВЕРЕНО** — подтверждено кодом, экспериментом или фактическим результатом.
 - **НЕ РЕАЛИЗОВАНО** — описано, но кода пока нет.
 
-Последнее обновление: 2026-12-13. Проверенная кодовая версия: `9bde437c208b808cccf319a60074c2615e84ae78` (178 tests passed). Windows one-file EXE build, 6-second smoke-test и artifact upload прошли успешно: run `49097804918`. Полная точка восстановления и актуальные ссылки: `HANDOFF_2026-12-13.md`. Временный artifact действует до 2026-12-20 10:25:11 UTC.
+Последнее обновление: 2026-12-14. Текущий кодовый commit: `99805b16bba5600d6b260da060d1618ae5a4c28c`; unit workflow `49296789461` — **189 tests passed**. Windows workflow `49296789446` для этого commit проверяется; до его полного успеха актуальный EXE не подтверждён. Подробности: `CHECKPOINT_2026-12-14.md`.

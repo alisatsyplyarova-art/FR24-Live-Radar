@@ -32,7 +32,10 @@ def merge_flight_selection_payload(
     for source in (cached, stored, marker):
         if not isinstance(source, dict):
             continue
-        merged.update({key: value for key, value in source.items() if value is not None})
+        merged.update({
+            key: value for key, value in source.items()
+            if value is not None and not (isinstance(value, str) and not value.strip())
+        })
     return merged
 
 
@@ -1856,6 +1859,7 @@ else:
             marker_payload = {
                 key: value for key, value in marker_payload.items()
                 if key in allowed and value is not None
+                and not (isinstance(value, str) and not value.strip())
             }
             item = merge_flight_selection_payload(
                 self._flights.get(identifier),

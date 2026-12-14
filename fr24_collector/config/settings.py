@@ -27,6 +27,11 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         "style": "default",
         "max_zoom": 19,
         "tile_cache_limit_mb": 512,
+        "flight_card_fields": {
+            "callsign": True, "speed": True, "altitude": True,
+            "origin": True, "destination": True, "flight_number": False,
+            "aircraft_type": False, "registration": False, "icao24": False,
+        },
     },
     "archive": {
         "track_retention_days": 90,
@@ -109,6 +114,9 @@ def validate_settings(data: dict[str, Any]) -> dict[str, Any]:
     map_settings = data.get("map", {})
     if not isinstance(map_settings, dict):
         raise SettingsError("map settings must be an object")
+    card_fields = map_settings.get("flight_card_fields", {})
+    if not isinstance(card_fields, dict) or any(not isinstance(value, bool) for value in card_fields.values()):
+        raise SettingsError("map.flight_card_fields must be an object of boolean values")
     provider = map_settings.get("provider", "openstreetmap")
     if provider not in {"openstreetmap", "custom"}:
         raise SettingsError("map.provider must be openstreetmap or custom")

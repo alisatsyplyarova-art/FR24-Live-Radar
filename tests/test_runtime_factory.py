@@ -92,6 +92,10 @@ class RuntimeFactoryTests(unittest.TestCase):
             self.assertIsNotNone(runtime.api_server)
             self.assertTrue(runtime.api_server.running)
             self.assertTrue(any(url.endswith(f":{runtime.api_server.bound_port}") for url in runtime.api_server.urls()))
+            runtime.api_server.area_request_callback(54.91, 82.33, 50.0)
+            api_area = next(area for area in runtime.scheduler.areas if area.area_id == "api-v2")
+            self.assertAlmostEqual(api_area.radius_km, 92.6)
+            self.assertEqual(api_area.priority, 100)
             self.assertIsNotNone(runtime.application_core.maintenance_service)
             self.assertIsNotNone(runtime.raw_capture_retention_manager)
             self.assertIs(

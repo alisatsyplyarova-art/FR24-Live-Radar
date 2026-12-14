@@ -1708,17 +1708,17 @@ else:
                 except Exception as exc:
                     self.statusBar().showMessage(f"Не удалось загрузить данные рейса: {exc}", 8000)
             try:
-                marker_payload = json.loads(payload_json) if payload_json else {{}}
+                marker_payload = json.loads(payload_json) if payload_json else {}
             except (TypeError, ValueError):
-                marker_payload = {{}}
+                marker_payload = {}
             if isinstance(marker_payload, dict):
-                item = dict(self._flights.get(self._selected_flight_id, {{}}))
-                allowed = {{
+                item = dict(self._flights.get(self._selected_flight_id, {}))
+                allowed = {
                     "fr24_id", "icao24", "callsign", "flight_number", "registration",
                     "aircraft_type", "origin", "destination", "latitude", "longitude",
                     "altitude", "speed", "track", "vertical_speed", "squawk",
                     "on_ground", "last_seen", "status",
-                }}
+                }
                 for key, value in marker_payload.items():
                     if key in allowed and value is not None:
                         item[key] = value

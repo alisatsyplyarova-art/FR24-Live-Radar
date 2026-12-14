@@ -171,7 +171,7 @@ else:
             completer.setFilterMode(Qt.MatchFlag.MatchContains)
             completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
             self.airport_combo.setCompleter(completer)
-            self.airport_combo.lineEdit().textEdited.connect(lambda _text: completer.complete())
+            self.airport_combo.lineEdit().textEdited.connect(lambda text: (completer.setCompletionPrefix(text), completer.complete()))
             self.airport_combo.activated.connect(self._select_radar_airport)
             airport_row.addWidget(QLabel("Аэропорт / город"))
             airport_row.addWidget(self.airport_combo, 1)

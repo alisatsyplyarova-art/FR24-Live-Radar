@@ -115,7 +115,7 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
   function flightIcon(track) {{
     const heading = Number.isFinite(Number(track)) ? ((Number(track) % 360) + 360) % 360 : 0;
     return L.divIcon({{ className:'plane-div-icon', iconSize:[28,28], iconAnchor:[14,14],
-      html:'<div class="plane-marker" style="transform:rotate(' + heading + 'deg)">✈</div>' }});
+      html:'<div class="plane-marker" style="transform:rotate(' + heading + 'deg)"><svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true"><path d="M12 1.5 15 10l7 3v3l-7-1.5-1 6.5 3 2v1.5L12 23l-5 1.5V23l3-2-1-6.5L2 16v-3l7-3z" fill="currentColor" stroke="#fff" stroke-width=".65" stroke-linejoin="round"/></svg></div>' }});
   }}
   function flightCard(flight) {{
     const fields = flight.card_fields || {{ callsign:true, speed:true, altitude:true, origin:true, destination:true }};

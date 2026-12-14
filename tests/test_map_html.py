@@ -23,9 +23,11 @@ class MapHtmlTests(unittest.TestCase):
 
     def test_aircraft_are_heading_oriented_icons_with_permanent_data_cards(self):
         html = build_map_html()
-        self.assertIn("function flightIcon(track)", html)
+        self.assertIn("function flightIcon(track, selected)", html)
         self.assertIn("rotate(' + heading + 'deg)", html)
-        self.assertIn("fill=\"#F8C024\"", html)
+        self.assertIn('fill="#F8C024"', html)
+        self.assertIn('stroke="#b07bff"', html)
+        self.assertIn("marker.on('click', () => selectFlight(id, marker._fr24Flight))", html)
         self.assertIn("function flightCard(flight)", html)
         self.assertIn("marker._fr24Flight = flight", html)
         self.assertIn("window.fr24Bridge.selectFlight(selectedId, JSON.stringify(flight || {}))", html)

@@ -63,6 +63,7 @@ else:
             self._zoom = zoom
             self._max_zoom = max_zoom
             self._pending_flights: list[dict[str, Any]] = []
+            self._pending_airports: list[dict[str, Any]] = []
             self._pending_track: list[dict[str, Any]] | None = None
             self._pending_center: tuple[float, float, int] | None = None
             self._profile = QWebEngineProfile("FR24CollectorMap", self)
@@ -113,6 +114,8 @@ else:
             self.mapReady.emit()
             if self._pending_flights:
                 self.update_flights(self._pending_flights)
+            if self._pending_airports:
+                self.set_airports(self._pending_airports)
             if self._pending_track is not None:
                 self.set_track(self._pending_track)
             if self._pending_center is not None:
@@ -133,6 +136,11 @@ else:
             self._pending_flights = list(flights)
             payload = json.dumps(self._pending_flights, ensure_ascii=False, allow_nan=False)
             self._run_js(f"window.fr24Map.updateFlights({payload});")
+
+        def set_airports(self, airports: list[dict[str, Any]]) -> None:
+            self._pending_airports = list(airports)
+            payload = json.dumps(self._pending_airports, ensure_ascii=False, allow_nan=False)
+            self._run_js(f"window.fr24Map.setAirports({payload});")
 
         def center_on_flight(self, fr24_id: str, zoom: int = 8) -> None:
             identifier = json.dumps(str(fr24_id))

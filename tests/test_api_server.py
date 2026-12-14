@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from urllib.request import urlopen
 import unittest
 
@@ -128,7 +128,7 @@ class CollectorApiTests(unittest.TestCase):
             latitude=FieldValue(54.92, observed_at=now, updated_at=now),
             longitude=FieldValue(82.34, observed_at=now, updated_at=now),
             last_seen=now,
-            last_position_time=now - __import__("datetime").timedelta(minutes=5),
+            last_position_time=now - timedelta(minutes=5),
         )
         server = CollectorApiServer(
             flight_repository=Repository([fresh, stale]),

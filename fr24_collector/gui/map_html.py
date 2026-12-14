@@ -163,16 +163,17 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
         let marker = markers.get(id);
         if (!marker) {{
           marker = L.marker(point, {{ icon:flightIcon(flight.track, id === selectedId), keyboard:true, title:flight.callsign || id }}).addTo(map);
-          marker.on('click', () => selectFlight(id, marker._fr24Flight));
+          marker.on('click', () => {{ selectFlight(id, marker._fr24Flight); marker.openTooltip(); }});
           markers.set(id, marker);
         }} else {{
           marker.setLatLng(point);
         }}
         marker._fr24Flight = flight;
         marker.setIcon(flightIcon(flight.track, id === selectedId));
+        marker.setZIndexOffset(id === selectedId ? 1000 : 0);
         const card = flightCard(flight);
         if (marker.getTooltip()) marker.setTooltipContent(card);
-        else marker.bindTooltip(card, {{ permanent:true, direction:'right', className:'flight-card-tooltip', opacity:0.97, offset:[10,0] }});
+        else marker.bindTooltip(card, {{ permanent:false, sticky:true, direction:'top', className:'flight-card-tooltip', opacity:0.97, offset:[0,-12] }});
       }});
       markers.forEach((marker, id) => {{
         if (!visibleIds.has(id)) {{ map.removeLayer(marker); markers.delete(id); }}

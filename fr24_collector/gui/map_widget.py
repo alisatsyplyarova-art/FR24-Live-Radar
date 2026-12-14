@@ -25,16 +25,16 @@ except ImportError as exc:  # pragma: no cover - depends on optional desktop ext
 else:
     class _MapBridge(QObject):
         flightSelected = Signal(str, str)
-        airportSelected = Signal(str)
+        airportSelected = Signal(int)
         viewChanged = Signal(float, float, int)
 
         @Slot(str, str)
         def selectFlight(self, fr24_id: str, payload_json: str) -> None:
             self.flightSelected.emit(str(fr24_id), str(payload_json))
 
-        @Slot(str)
-        def selectAirport(self, code: str) -> None:
-            self.airportSelected.emit(str(code))
+        @Slot(int)
+        def selectAirport(self, catalog_index: int) -> None:
+            self.airportSelected.emit(int(catalog_index))
 
         @Slot(float, float, int)
         def updateView(self, latitude: float, longitude: float, zoom: int) -> None:
@@ -43,7 +43,7 @@ else:
 
     class MapWidget(QWidget):
         flightSelected = Signal(str, str)
-        airportSelected = Signal(str)
+        airportSelected = Signal(int)
         mapReady = Signal()
 
         def __init__(

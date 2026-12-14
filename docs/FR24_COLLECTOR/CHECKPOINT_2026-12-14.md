@@ -4,7 +4,7 @@
 
 - Репозиторий: `alisatsyplyarova-art/FR24-Live-Radar`.
 - Рабочая ветка: `feature/fr24-collector-architecture`.
-- Кодовый commit: `99805b16bba5600d6b260da060d1618ae5a4c28c`.
+- Кодовый commit: `25039600726501a8c2cec3bfa0d7bc3abb4c7ef8`.
 - Версия приложения: `0.1.5`.
 - `main`, ESP32 firmware, `FR24-DimaD16-Test` и `C:\FR24_Standard_API` не изменялись.
 - Все постоянные данные остаются в обычных файлах; SQL/SQLite не добавлялись.

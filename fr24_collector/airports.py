@@ -86,10 +86,8 @@ def download_russian_airports(cache_path: str | Path, timeout: int = 30) -> list
     records = []
     for row in reader:
         if row.get("iso_country") != "RU" or row.get("type") not in {
-            "large_airport", "medium_airport", "small_airport"
+            "large_airport", "medium_airport", "small_airport", "heliport", "seaplane_base"
         }:
-            continue
-        if row.get("scheduled_service") not in {"yes", "no"}:
             continue
         try:
             item = _record({

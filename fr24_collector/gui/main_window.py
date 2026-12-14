@@ -22,7 +22,7 @@ try:
     from PySide6.QtCore import QDateTime, QObject, QRunnable, QThread, QThreadPool, QTimer, Qt, Signal, Slot
     from PySide6.QtWidgets import (
         QAbstractItemView, QCheckBox, QComboBox, QCompleter, QDateTimeEdit, QDoubleSpinBox, QFileDialog,
-        QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow,
+        QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow,
         QMessageBox, QPushButton, QSpinBox, QSplitter, QTabWidget, QTableWidget,
         QTableWidgetItem,
         QVBoxLayout, QWidget,
@@ -171,6 +171,7 @@ else:
             completer.setFilterMode(Qt.MatchFlag.MatchContains)
             completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
             self.airport_combo.setCompleter(completer)
+            self.airport_combo.lineEdit().textEdited.connect(lambda _text: completer.complete())
             self.airport_combo.activated.connect(self._select_radar_airport)
             airport_row.addWidget(QLabel("Аэропорт / город"))
             airport_row.addWidget(self.airport_combo, 1)
@@ -660,6 +661,27 @@ else:
             form.addRow("Максимальный zoom", self.max_zoom)
             layout.addLayout(form)
 
+            card_settings = map_settings.get("flight_card_fields", {})
+            card_group = QGroupBox("Подписи самолётов на карте")
+            card_layout = QVBoxLayout(card_group)
+            self.flight_card_checks = {}
+            for field, label, default in (
+                ("callsign", "Позывной", True),
+                ("speed", "Скорость", True),
+                ("altitude", "Высота", True),
+                ("origin", "Пункт вылета", True),
+                ("destination", "Пункт назначения", True),
+                ("flight_number", "Номер рейса", False),
+                ("aircraft_type", "Тип самолёта", False),
+                ("registration", "Регистрация", False),
+                ("icao24", "ICAO24", False),
+            ):
+                checkbox = QCheckBox(label)
+                checkbox.setChecked(bool(card_settings.get(field, default)))
+                self.flight_card_checks[field] = checkbox
+                card_layout.addWidget(checkbox)
+            layout.addWidget(card_group)
+
             fr24 = self.settings.setdefault("fr24", {})
             connection_form = QFormLayout()
             self.har_path = QLineEdit(fr24.get("har_path", ""))
@@ -892,6 +914,11 @@ else:
             current = self.airport_combo.currentText() if hasattr(self, "airport_combo") else ""
             self.airport_combo.blockSignals(True)
             self.airport_combo.clear()
+            self._airport_catalog = sorted(self._airport_catalog, key=lambda item: (
+                str(item.get("municipality") or "").strip().casefold(),
+                str(item.get("name") or "").strip().casefold(),
+                str(item.get("country") or "").strip().casefold(),
+            ))
             for airport in self._airport_catalog:
                 codes = "/".join(dict.fromkeys(
                     str(airport.get(key) or "").strip()
@@ -921,6 +948,8 @@ else:
                 return
             index = next((i for i, item in enumerate(self._airport_catalog) if item is airport), -1)
             if index >= 0:
+                self.airport_combo.setCurrentIndex(index)
+                self.airport_combo.setEditText(self.airport_combo.itemText(index))
                 self._select_radar_airport(index)
 
         def _select_airport_by_code(self, code: str) -> None:
@@ -934,6 +963,7 @@ else:
                 }
                 if normalized in identifiers:
                     self.airport_combo.setCurrentIndex(index)
+                    self.airport_combo.setEditText(self.airport_combo.itemText(index))
                     self._select_radar_airport(index)
                     return
 
@@ -1316,6 +1346,7 @@ else:
                 "attribution": self.map_attribution.text().strip(),
                 "tile_cache_limit_mb": self.tile_cache.value(),
                 "max_zoom": self.max_zoom.value(),
+                "flight_card_fields": {key: checkbox.isChecked() for key, checkbox in self.flight_card_checks.items()},
             })
             fr24 = updated.setdefault("fr24", {})
             fr24.update({
@@ -1586,6 +1617,13 @@ else:
                         "latitude": item.get("latitude"),
                         "longitude": item.get("longitude"),
                         "last_seen": raw_seen,
+                        "track": item.get("track"),
+                        "origin": item.get("origin"),
+                        "destination": item.get("destination"),
+                        "aircraft_type": item.get("aircraft_type"),
+                        "registration": item.get("registration"),
+                        "icao24": item.get("icao24"),
+                        "card_fields": self.settings.get("map", {}).get("flight_card_fields", {}),
                     })
             self.map_widget.update_flights(live_flights)
 

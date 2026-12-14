@@ -144,6 +144,9 @@ def validate_settings(data: dict[str, Any]) -> dict[str, Any]:
     max_zoom = map_settings.get("max_zoom", 19)
     if not isinstance(max_zoom, int) or isinstance(max_zoom, bool) or not 1 <= max_zoom <= 22:
         raise SettingsError("map.max_zoom must be an integer between 1 and 22")
+    marker_max_age = map_settings.get("flight_marker_max_age_seconds", 300)
+    if not isinstance(marker_max_age, int) or isinstance(marker_max_age, bool) or not 30 <= marker_max_age <= 3600:
+        raise SettingsError("map.flight_marker_max_age_seconds must be between 30 and 3600")
     cache_limit = map_settings.get("tile_cache_limit_mb", 512)
     if not isinstance(cache_limit, int) or isinstance(cache_limit, bool) or not 32 <= cache_limit <= 4096:
         raise SettingsError("map.tile_cache_limit_mb must be between 32 and 4096")

@@ -1642,6 +1642,9 @@ else:
                         "longitude": item.get("longitude"),
                         "altitude": item.get("altitude"),
                         "speed": item.get("speed"),
+                        "vertical_speed": item.get("vertical_speed"),
+                        "squawk": item.get("squawk"),
+                        "on_ground": item.get("on_ground"),
                         "last_seen": raw_seen,
                         "track": item.get("track"),
                         "origin": item.get("origin"),
@@ -1693,16 +1696,34 @@ else:
             if items:
                 self._select_flight(str(items[0].data(Qt.ItemDataRole.UserRole)))
 
-        def _select_flight(self, fr24_id: str) -> None:
+        def _select_flight(self, fr24_id: str, payload_json: str = "") -> None:
             self._selected_flight_id = str(fr24_id).strip()
+            if not self._selected_flight_id:
+                return
             if self._selected_flight_id not in self._flights and self.flight_repository is not None:
                 try:
                     flight = self.flight_repository.get_optional(self._selected_flight_id)
                     if flight is not None:
                         self._flights[self._selected_flight_id] = self._flight_payload(flight)
-                        self._refresh_flight_views()
                 except Exception as exc:
                     self.statusBar().showMessage(f"Не удалось загрузить данные рейса: {exc}", 8000)
+            try:
+                marker_payload = json.loads(payload_json) if payload_json else {{}}
+            except (TypeError, ValueError):
+                marker_payload = {{}}
+            if isinstance(marker_payload, dict):
+                item = dict(self._flights.get(self._selected_flight_id, {{}}))
+                allowed = {{
+                    "fr24_id", "icao24", "callsign", "flight_number", "registration",
+                    "aircraft_type", "origin", "destination", "latitude", "longitude",
+                    "altitude", "speed", "track", "vertical_speed", "squawk",
+                    "on_ground", "last_seen", "status",
+                }}
+                for key, value in marker_payload.items():
+                    if key in allowed and value is not None:
+                        item[key] = value
+                item["fr24_id"] = self._selected_flight_id
+                self._flights[self._selected_flight_id] = item
             self._show_flight_details(self._selected_flight_id)
             for table in (self.radar_table, self.flights_table):
                 table.blockSignals(True)

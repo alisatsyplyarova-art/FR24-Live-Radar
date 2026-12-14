@@ -100,6 +100,10 @@ class RuntimeFactoryTests(unittest.TestCase):
             self.assertEqual(runtime.flight_repository.directory, runtime.root / "archive" / "flights")
             self.assertEqual(runtime.track_repository.directory, runtime.root / "archive" / "tracks")
             service = runtime.application_core.livefeed_service
+            self.assertIs(runtime.scheduler, service.scheduler)
+            runtime.scheduler.add_or_update(__import__("fr24_collector.network.areas", fromlist=["RadarArea"]).RadarArea("main", "Baku", 40.4675, 50.0467, 100))
+            self.assertEqual(runtime.scheduler.areas[0].name, "Baku")
+            self.assertEqual(runtime.scheduler.areas[0].latitude, 40.4675)
             self.assertNotIn("Cookie", service.headers)
             self.assertNotIn("Authorization", service.headers)
             self.assertIn("content-type", {key.lower() for key in service.headers})

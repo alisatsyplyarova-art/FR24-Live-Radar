@@ -1948,10 +1948,10 @@ else:
             return None
 
         def _airline_name_for_flight(self, item: dict[str, Any]) -> str | None:
-            names = {
+            iata_names = {
                 "SU": "Аэрофлот", "S7": "S7 Airlines", "DP": "Победа", "UT": "ЮТэйр",
                 "FV": "Россия", "U6": "Уральские авиалинии", "WZ": "Red Wings",
-                "J2": "Азербайджанские авиалинии", "AZ": "ITA Airways", "TK": "Turkish Airlines",
+                "J2": "Азербайджанские авиалинии", "TK": "Turkish Airlines",
                 "EK": "Emirates", "QR": "Qatar Airways", "FZ": "flydubai", "G9": "Air Arabia",
                 "LH": "Lufthansa", "BA": "British Airways", "AF": "Air France", "KL": "KLM",
                 "LX": "SWISS", "OS": "Austrian Airlines", "LO": "LOT Polish Airlines",
@@ -1963,11 +1963,29 @@ else:
                 "OZ": "Asiana Airlines", "AI": "Air India", "ET": "Ethiopian Airlines",
                 "MS": "EgyptAir", "RJ": "Royal Jordanian", "LY": "EL AL",
             }
-            for value in (item.get("flight_number"), item.get("callsign")):
-                code = "".join(ch for ch in str(value or "").strip().upper() if ch.isalpha())
-                if len(code) >= 2 and code[:2] in names:
-                    return names[code[:2]]
-            return None
+            flight_number = str(item.get("flight_number") or "").strip().upper()
+            iata_code = "".join(ch for ch in flight_number if ch.isalpha())[:2]
+            if iata_code in iata_names:
+                return iata_names[iata_code]
+            icao_names = {
+                "AFL": "Аэрофлот", "SBI": "S7 Airlines", "PBD": "Победа",
+                "UTA": "ЮТэйр", "SDM": "Россия", "SVR": "Уральские авиалинии",
+                "AZE": "Азербайджанские авиалинии", "THY": "Turkish Airlines",
+                "UAE": "Emirates", "QTR": "Qatar Airways", "FDB": "flydubai",
+                "ABY": "Air Arabia", "DLH": "Lufthansa", "BAW": "British Airways",
+                "AFR": "Air France", "KLM": "KLM", "SWR": "SWISS", "AUA": "Austrian Airlines",
+                "LOT": "LOT Polish Airlines", "IBE": "Iberia", "TAP": "TAP Air Portugal",
+                "RYR": "Ryanair", "WZZ": "Wizz Air", "PGT": "Pegasus Airlines",
+                "AEE": "Aegean Airlines", "AAL": "American Airlines", "DAL": "Delta Air Lines",
+                "UAL": "United Airlines", "ACA": "Air Canada", "QFA": "Qantas",
+                "SIA": "Singapore Airlines", "CPA": "Cathay Pacific", "ANA": "All Nippon Airways",
+                "JAL": "Japan Airlines", "KAL": "Korean Air", "AAR": "Asiana Airlines",
+                "AIC": "Air India", "ETH": "Ethiopian Airlines", "MSR": "EgyptAir",
+                "RJA": "Royal Jordanian", "ELY": "EL AL",
+            }
+            callsign = str(item.get("callsign") or "").strip().upper()
+            icao_code = "".join(ch for ch in callsign if ch.isalpha())[:3]
+            return icao_names.get(icao_code)
 
         def _show_flight_details(self, fr24_id: str) -> None:
             item = self._flights.get(str(fr24_id))

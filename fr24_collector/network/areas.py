@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import math
+import threading
 from typing import Iterable
 
 
@@ -57,46 +58,54 @@ class LiveFeedScheduler:
         self._areas = {area.area_id: area for area in area_list}
         if len(self._areas) != len(area_list):
             raise ValueError("Duplicate area_id")
+        self._lock = threading.RLock()
 
     @property
     def areas(self) -> tuple[RadarArea, ...]:
-        return tuple(self._areas.values())
+        with self._lock:
+            return tuple(self._areas.values())
 
     def add_or_update(self, area: RadarArea) -> None:
-        self._areas[area.area_id] = area
+        with self._lock:
+            self._areas[area.area_id] = area
 
     def next_due(self, now: datetime | None = None) -> RadarArea | None:
         moment = _utc(now or datetime.now(timezone.utc))
-        due = [
-            area for area in self._areas.values()
-            if area.enabled and (area.next_due_at is None or area.next_due_at <= moment)
-        ]
-        if not due:
-            return None
-        return min(
-            due,
-            key=lambda area: (
-                -area.priority,
-                area.last_requested_at or datetime.min.replace(tzinfo=timezone.utc),
-                area.area_id,
-            ),
-        )
+        with self._lock:
+            due = [
+                area for area in self._areas.values()
+                if area.enabled and (area.next_due_at is None or area.next_due_at <= moment)
+            ]
+            if not due:
+                return None
+            return min(
+                due,
+                key=lambda area: (
+                    -area.priority,
+                    area.last_requested_at or datetime.min.replace(tzinfo=timezone.utc),
+                    area.area_id,
+                ),
+            )
 
     def mark_requested(self, area_id: str, at: datetime | None = None) -> None:
-        area = self._areas[area_id]
         moment = _utc(at or datetime.now(timezone.utc))
-        area.last_requested_at = moment
-        area.next_due_at = moment + timedelta(seconds=area.interval_seconds)
+        with self._lock:
+            area = self._areas[area_id]
+            area.last_requested_at = moment
+            area.next_due_at = moment + timedelta(seconds=area.interval_seconds)
 
     def mark_success(self, area_id: str, at: datetime | None = None) -> None:
-        area = self._areas[area_id]
-        area.last_success_at = _utc(at or datetime.now(timezone.utc))
-        area.consecutive_failures = 0
+        moment = _utc(at or datetime.now(timezone.utc))
+        with self._lock:
+            area = self._areas[area_id]
+            area.last_success_at = moment
+            area.consecutive_failures = 0
 
     def mark_failure(self, area_id: str, *, retry_after_seconds: float, at: datetime | None = None) -> None:
-        area = self._areas[area_id]
         moment = _utc(at or datetime.now(timezone.utc))
         if not math.isfinite(retry_after_seconds) or retry_after_seconds < 0:
             raise ValueError("retry_after_seconds must be finite and non-negative")
-        area.consecutive_failures += 1
-        area.next_due_at = moment + timedelta(seconds=retry_after_seconds)
+        with self._lock:
+            area = self._areas[area_id]
+            area.consecutive_failures += 1
+            area.next_due_at = moment + timedelta(seconds=retry_after_seconds)

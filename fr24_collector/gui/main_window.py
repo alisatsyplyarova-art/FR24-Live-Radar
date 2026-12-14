@@ -14,13 +14,14 @@ from ..core.events import EventBus
 from ..archive.retention import TrackRetentionPolicy
 from ..archive.capture_retention import RawCaptureRetentionPolicy
 from ..services.analysis import build_analysis_snapshot
+from ..network.areas import RadarArea
 from .map_widget import MapWidget
 
 
 try:
     from PySide6.QtCore import QDateTime, QObject, QRunnable, QThread, QThreadPool, QTimer, Qt, Signal, Slot
     from PySide6.QtWidgets import (
-        QAbstractItemView, QCheckBox, QComboBox, QDateTimeEdit, QDoubleSpinBox, QFileDialog,
+        QAbstractItemView, QCheckBox, QComboBox, QCompleter, QDateTimeEdit, QDoubleSpinBox, QFileDialog,
         QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow,
         QMessageBox, QPushButton, QSpinBox, QSplitter, QTabWidget, QTableWidget,
         QTableWidgetItem,
@@ -94,6 +95,9 @@ else:
             self._history_play_index = 0
             self._analysis_busy = False
             self._analysis_worker = None
+            self.airport_catalog_path = self.settings_path.parent / "airport-catalog-russia.json"
+            self._airport_catalog = load_airports(self.airport_catalog_path)
+            self._radar_areas = list(self.settings.get("radar", {}).get("areas", []))
             self._relay = _EventRelay(self)
             self._relay.received.connect(self._on_event)
             self._unsubscribe = self.event_bus.subscribe("*", self._relay.received.emit)
@@ -151,6 +155,29 @@ else:
             controls.addWidget(self.stop_button)
             controls.addStretch(1)
             outer.addLayout(controls)
+
+            airport_row = QHBoxLayout()
+            self.airport_combo = QComboBox()
+            self.airport_combo.setEditable(True)
+            self.airport_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+            self.airport_combo.setMinimumWidth(320)
+            self.airport_combo.setPlaceholderText("Поиск аэропорта или города: Баку, JFK, UBBB…")
+            completer = QCompleter(self.airport_combo.model(), self.airport_combo)
+            completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+            completer.setFilterMode(Qt.MatchFlag.MatchContains)
+            completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+            self.airport_combo.setCompleter(completer)
+            self.airport_combo.activated.connect(self._select_radar_airport)
+            airport_row.addWidget(QLabel("Аэропорт / город"))
+            airport_row.addWidget(self.airport_combo, 1)
+            self.airport_apply_button = QPushButton("Выбрать и центрировать")
+            self.airport_apply_button.clicked.connect(self._apply_selected_airport)
+            airport_row.addWidget(self.airport_apply_button)
+            self.airport_refresh_button = QPushButton("Обновить каталог")
+            self.airport_refresh_button.clicked.connect(self._refresh_airport_catalog)
+            airport_row.addWidget(self.airport_refresh_button)
+            outer.addLayout(airport_row)
+            self._populate_airport_combo()
 
             coordinate_row = QHBoxLayout()
             map_settings = self.settings.get("map", {})
@@ -661,24 +688,6 @@ else:
             radar = self.settings.setdefault("radar", {})
             self._radar_areas = list(radar.get("areas", []))
             area_form = QFormLayout()
-            self.airport_catalog_path = self.settings_path.parent / "airport-catalog-russia.json"
-            self.airport_combo = QComboBox()
-            self.airport_combo.setEditable(True)
-            self.airport_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-            self.airport_apply_button = QPushButton("Подставить координаты")
-            self.airport_apply_button.clicked.connect(self._apply_selected_airport)
-            self.airport_refresh_button = QPushButton("Загрузить аэропорты России и крупные аэропорты мира")
-            self.airport_refresh_button.clicked.connect(self._refresh_airport_catalog)
-            airport_row = QWidget()
-            airport_row_layout = QHBoxLayout(airport_row)
-            airport_row_layout.setContentsMargins(0, 0, 0, 0)
-            airport_row_layout.addWidget(self.airport_combo, 1)
-            airport_row_layout.addWidget(self.airport_apply_button)
-            airport_row_layout.addWidget(self.airport_refresh_button)
-            area_form.addRow("Аэропорт / центр радара", airport_row)
-            self._airport_catalog = load_airports(self.airport_catalog_path)
-            self._populate_airport_combo()
-            self._show_airports_on_map()
             self.area_id = QLineEdit("radar-1")
             self.area_name = QLineEdit("Основная область")
             self.area_latitude = QDoubleSpinBox()
@@ -812,12 +821,62 @@ else:
             longitude = self.radar_longitude.value()
             zoom = self.radar_zoom.value()
             self.map_widget.center_on_coordinates(latitude, longitude, zoom)
-            map_settings = self.settings.setdefault("map", {})
-            map_settings["center"] = [latitude, longitude]
-            map_settings["zoom"] = zoom
+            self._apply_radar_center(latitude, longitude, "Ручные координаты")
             self.statusBar().showMessage(
-                "Карта перемещена: {:.5f}, {:.5f}".format(latitude, longitude), 6000
+                "Карта и центр сбора установлены: {:.5f}, {:.5f}".format(latitude, longitude), 6000
             )
+
+        def _apply_radar_center(self, latitude: float, longitude: float, name: str) -> None:
+            """Persist selected radar center and update the active LiveFeed scheduler."""
+            areas = list(self._radar_areas)
+            if areas:
+                primary = dict(areas[0])
+                primary.update({"latitude": float(latitude), "longitude": float(longitude), "name": name})
+                areas[0] = primary
+            else:
+                primary = {
+                    "area_id": "radar-main", "name": name,
+                    "latitude": float(latitude), "longitude": float(longitude),
+                    "radius_km": 100.0,
+                    "interval_seconds": int(self.settings.get("fr24", {}).get("livefeed_interval_seconds", 10)),
+                    "priority": 100, "enabled": True,
+                }
+                areas.append(primary)
+            self._radar_areas = areas
+            self.settings.setdefault("radar", {})["areas"] = areas
+            self.settings.setdefault("map", {})["center"] = [float(latitude), float(longitude)]
+            self.settings["map"]["zoom"] = self.radar_zoom.value()
+            if hasattr(self, "area_table"):
+                self._refresh_radar_area_table()
+            if hasattr(self, "area_latitude"):
+                self.area_latitude.setValue(float(latitude))
+                self.area_longitude.setValue(float(longitude))
+                self.area_name.setText(name)
+                self.area_id.setText(str(primary["area_id"]))
+            try:
+                save_settings(self.settings_path, self.settings)
+            except Exception as exc:
+                self.statusBar().showMessage("Центр выбран, но настройки не сохранены: {}".format(exc), 10000)
+            if self.runtime is not None:
+                try:
+                    self.runtime.scheduler.add_or_update(RadarArea(
+                        area_id=str(primary["area_id"]),
+                        name=str(primary["name"]),
+                        latitude=float(primary["latitude"]),
+                        longitude=float(primary["longitude"]),
+                        radius_km=float(primary["radius_km"]),
+                        interval_seconds=float(primary.get("interval_seconds", 10)),
+                        priority=int(primary.get("priority", 0)),
+                        enabled=bool(primary.get("enabled", True)),
+                    ))
+                except Exception as exc:
+                    self.statusBar().showMessage("Не удалось обновить область LiveFeed: {}".format(exc), 10000)
+            elif self.runtime_factory is not None and self.settings.get("fr24", {}).get("har_path"):
+                try:
+                    runtime = self.runtime_factory(self.settings_path, event_bus=self.event_bus)
+                    self._attach_runtime(runtime)
+                except Exception as exc:
+                    self._set_runtime_status("Центр сохранён; для запуска LiveFeed проверьте HAR: {}".format(exc))
 
         def _show_airports_on_map(self) -> None:
             airports = getattr(self, "_airport_catalog", [])
@@ -826,28 +885,50 @@ else:
 
         def _populate_airport_combo(self) -> None:
             current = self.airport_combo.currentText() if hasattr(self, "airport_combo") else ""
+            self.airport_combo.blockSignals(True)
             self.airport_combo.clear()
             for airport in self._airport_catalog:
                 code = airport.get("iata") or airport.get("icao") or airport.get("ident") or "—"
                 city = airport.get("municipality") or ""
-                label = "{} — {} [{}]".format(airport.get("name", "Airport"), city, code)
+                country = airport.get("country") or ""
+                label = "{} — {} [{}] ({})".format(airport.get("name", "Airport"), city, code, country)
                 self.airport_combo.addItem(label, airport)
-            if current:
-                self.airport_combo.setCurrentText(current)
+            self.airport_combo.setCurrentIndex(-1)
+            self.airport_combo.setEditText(current)
+            self.airport_combo.blockSignals(False)
 
         def _apply_selected_airport(self) -> None:
             airport = self.airport_combo.currentData()
             if not isinstance(airport, dict):
-                QMessageBox.information(self, "Аэропорт", "Выберите аэропорт из выпадающего списка.")
+                text = self.airport_combo.currentText().strip().casefold()
+                airport = next((
+                    item for item in self._airport_catalog
+                    if text and text in " ".join(str(item.get(key) or "") for key in (
+                        "name", "municipality", "iata", "icao", "ident", "country"
+                    )).casefold()
+                ), None)
+            if not isinstance(airport, dict):
+                QMessageBox.information(self, "Аэропорт", "Выберите аэропорт или город из найденных результатов.")
                 return
-            self.area_latitude.setValue(float(airport["latitude"]))
-            self.area_longitude.setValue(float(airport["longitude"]))
+            index = next((i for i, item in enumerate(self._airport_catalog) if item is airport), -1)
+            if index >= 0:
+                self._select_radar_airport(index)
+
+        def _select_radar_airport(self, index: int) -> None:
+            airport = self.airport_combo.itemData(index)
+            if not isinstance(airport, dict):
+                return
+            latitude = float(airport["latitude"])
+            longitude = float(airport["longitude"])
+            name = str(airport.get("name") or airport.get("municipality") or "Аэропорт")
             code = airport.get("icao") or airport.get("ident") or airport.get("iata") or "airport"
-            self.area_id.setText("airport-" + str(code).lower())
-            self.area_name.setText(str(airport.get("name") or "Аэропорт"))
+            self.radar_latitude.setValue(latitude)
+            self.radar_longitude.setValue(longitude)
+            self.radar_zoom.setValue(max(8, self.radar_zoom.value()))
+            self.map_widget.center_on_coordinates(latitude, longitude, self.radar_zoom.value())
+            self._apply_radar_center(latitude, longitude, name)
             self.statusBar().showMessage(
-                "Координаты установлены: {:.5f}, {:.5f}".format(self.area_latitude.value(), self.area_longitude.value()),
-                7000,
+                "Радар: {} [{}] — {:.5f}, {:.5f}".format(name, code, latitude, longitude), 8000
             )
 
         def _refresh_airport_catalog(self) -> None:
@@ -864,7 +945,7 @@ else:
             self._populate_airport_combo()
             self._show_airports_on_map()
             self.airport_refresh_button.setEnabled(True)
-            self.airport_refresh_button.setText("Обновить каталог аэропортов")
+            self.airport_refresh_button.setText("Обновить каталог")
             russian_count = sum(1 for item in airports if item.get("country") == "Russia")
             self.statusBar().showMessage(
                 "Каталог обновлён: {} объектов России и {} крупных аэропортов мира; метки добавлены на карту".format(russian_count, len(airports) - russian_count),
@@ -873,7 +954,7 @@ else:
 
         def _airport_catalog_failed(self, message: str) -> None:
             self.airport_refresh_button.setEnabled(True)
-            self.airport_refresh_button.setText("Повторить загрузку каталога аэропортов")
+            self.airport_refresh_button.setText("Повторить обновление каталога")
             QMessageBox.warning(self, "Каталог аэропортов", "Не удалось загрузить каталог OurAirports. Доступны встроенные крупные аэропорты мира.\n" + message)
 
         def _browse_har(self) -> None:
@@ -1401,6 +1482,14 @@ else:
                 )
                 self.start_button.setEnabled(not active and can_start)
                 self.stop_button.setEnabled(state in {"running", "stopping"})
+            elif event.event_type == "LiveFeedCycleCompleted":
+                self.statusBar().showMessage(
+                    "LiveFeed {}: самолётов {}, выбранных {}, точек трека {}".format(
+                        event.entity_id or "", event.payload.get("flight_count", 0),
+                        event.payload.get("selected_count", 0),
+                        event.payload.get("track_points_written", 0),
+                    ), 5000
+                )
             elif event.event_type == "RawCaptureStored":
                 self.statusBar().showMessage(
                     f"Raw capture сохранён: {event.payload.get('capture_path', '')}",

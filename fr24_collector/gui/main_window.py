@@ -949,7 +949,6 @@ else:
             index = next((i for i, item in enumerate(self._airport_catalog) if item is airport), -1)
             if index >= 0:
                 self.airport_combo.setCurrentIndex(index)
-                self.airport_combo.setEditText(self.airport_combo.itemText(index))
                 self._select_radar_airport(index)
 
         def _select_airport_by_code(self, code: str) -> None:
@@ -963,7 +962,6 @@ else:
                 }
                 if normalized in identifiers:
                     self.airport_combo.setCurrentIndex(index)
-                    self.airport_combo.setEditText(self.airport_combo.itemText(index))
                     self._select_radar_airport(index)
                     return
 

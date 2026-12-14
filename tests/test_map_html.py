@@ -17,7 +17,8 @@ class MapHtmlTests(unittest.TestCase):
         self.assertIn("if (!visibleIds.has(id))", html)
         self.assertIn("setTrack: function", html)
         self.assertIn("centerOnCoordinates: function", html)
-        self.assertIn("selectAirport(String(airport.icao", html)
+        self.assertIn("const selection = String(airport.icao || airport.ident || airport.iata || airport.name || airport.municipality || '')", html)
+        self.assertIn("window.fr24Bridge.selectAirport(selection)", html)
         self.assertIn("updateView(center.lat, center.lng, map.getZoom())", html)
 
     def test_aircraft_are_heading_oriented_icons_with_permanent_data_cards(self):

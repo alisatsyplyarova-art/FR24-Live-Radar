@@ -166,6 +166,11 @@ class CollectorApiServer:
                 "last_seen": last_seen.isoformat(),
                 "status": status,
             }
+            required = {"fr24_id", "lat", "lon", "seen", "seen_pos", "status"}
+            record = {
+                key: value for key, value in record.items()
+                if key in required or value is not None
+            }
             current.append((flight, record))
         return current
 

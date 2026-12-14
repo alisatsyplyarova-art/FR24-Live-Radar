@@ -31,6 +31,16 @@ class FlightSelectionPayloadTests(unittest.TestCase):
     def test_empty_sources_return_empty_payload(self):
         self.assertEqual(merge_flight_selection_payload(None, None, None), {})
 
+    def test_empty_marker_strings_do_not_erase_archive_values(self):
+        cached = {"fr24_id": "123", "registration": "4K-AZ01", "callsign": "AZE123"}
+        stored = {"registration": "4K-AZ01", "aircraft_type": "A320"}
+        marker = {"registration": "", "callsign": "   ", "aircraft_type": None, "on_ground": False}
+        result = merge_flight_selection_payload(cached, stored, marker)
+        self.assertEqual(result["registration"], "4K-AZ01")
+        self.assertEqual(result["callsign"], "AZE123")
+        self.assertEqual(result["aircraft_type"], "A320")
+        self.assertIs(result["on_ground"], False)
+
 
 if __name__ == "__main__":
     unittest.main()

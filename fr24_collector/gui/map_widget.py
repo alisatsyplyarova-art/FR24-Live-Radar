@@ -121,9 +121,11 @@ else:
             )
 
         def _on_load_finished(self, ok: bool) -> None:
-            # loadFinished only means the HTML document loaded. Leaflet and the
-            # WebChannel may still be initializing, so wait for JS mapReady().
-            self._ready = False
+            # loadFinished only means the HTML document loaded. Do not mark the
+            # map ready here: the WebChannel handshake may complete before or
+            # after this signal. _on_map_ready is the sole success path.
+            if not ok:
+                self._ready = False
 
         def _on_map_ready(self) -> None:
             self._ready = True

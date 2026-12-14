@@ -1,4 +1,5 @@
 name: Windows GUI build and smoke test
+# Validate the FR24 Collector GUI and package the Windows executable.
 
 on:
   push:

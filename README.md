@@ -49,7 +49,7 @@ Endpoints:
 
 Examples: `http://127.0.0.1:8767/health`, `http://127.0.0.1:8767/aircraft`, `http://127.0.0.1:8767/v2/lat/54.91/lon/82.33/dist/50`.
 
-The API does not issue an upstream FR24 request in the HTTP handler. A `/v2` request registers or updates a high-priority radar area in the LiveFeed scheduler; the response is built from the current archive snapshot, so the first response after changing the area can be empty or incomplete until the next collector cycle finishes. The API serves the same file-backed archive as the GUI. Network binding to `0.0.0.0` makes the API reachable from the local network; use it only on a trusted network. Set `api.enabled` to `false` to disable it. The API server is stopped with the runtime and restarted when the runtime is recreated.
+The API does not issue an upstream FR24 request in the HTTP handler. A `/v2` request registers or updates a high-priority radar area in the LiveFeed scheduler; the response is built from the current archive snapshot, so the first response after changing the area can be empty or incomplete until the next collector cycle finishes. The API serves the same file-backed archive as the GUI. Network binding to `0.0.0.0` makes the API reachable from the local network; use it only on a trusted network. For LAN clients such as ESP32, allow inbound TCP port `8767` (or the configured port) in Windows Firewall on the Private profile only; do not expose it to Public networks. Set `api.enabled` to `false` to disable it. The API server is stopped with the runtime and restarted when the runtime is recreated.
 
 ### Build and run from source
 

@@ -86,6 +86,7 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
   }}).addTo(map);
 
   const markers = new Map();
+  const airportLayer = L.layerGroup().addTo(map);
   let selectedId = null;
   let trackLayer = null;
   function escapeHtml(value) {{
@@ -124,6 +125,21 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
       }});
     }},
     selectFlight: selectFlight,
+    setAirports: function(items) {
+      airportLayer.clearLayers();
+      (items || []).forEach(airport => {
+        const lat = Number(airport.latitude), lon = Number(airport.longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return;
+        const code = airport.iata || airport.icao || airport.ident || '';
+        const name = escapeHtml(airport.name || 'Airport');
+        const city = escapeHtml(airport.municipality || '');
+        const country = escapeHtml(airport.country || '');
+        const marker = L.circleMarker([lat, lon], { radius: 4, color: '#183d2b', weight: 1, fillColor: '#55b879', fillOpacity: 0.9 });
+        marker.bindPopup('<b>' + name + '</b><br>' + escapeHtml(code) + '<br>' + city + (country ? ', ' + country : ''));
+        marker.bindTooltip(escapeHtml(code || name));
+        marker.addTo(airportLayer);
+      });
+    },
     centerOnFlight: function(id, zoomLevel) {{
       const marker = markers.get(String(id));
       if (marker) map.setView(marker.getLatLng(), zoomLevel || Math.max(map.getZoom(), 8));

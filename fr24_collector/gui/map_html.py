@@ -106,7 +106,7 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
   }}
   function highlightFlight(id) {{
     selectedId = String(id);
-    markers.forEach((marker, key) => marker.setStyle(styleFor(key)));
+    markers.forEach((marker, key) => marker.setZIndexOffset(key === selectedId ? 1000 : 0));
   }}
   function selectFlight(id) {{
     highlightFlight(id);

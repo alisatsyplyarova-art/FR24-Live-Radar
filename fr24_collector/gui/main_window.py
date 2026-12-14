@@ -893,10 +893,14 @@ else:
             self.airport_combo.blockSignals(True)
             self.airport_combo.clear()
             for airport in self._airport_catalog:
-                code = airport.get("iata") or airport.get("icao") or airport.get("ident") or "—"
+                codes = "/".join(dict.fromkeys(
+                    str(airport.get(key) or "").strip()
+                    for key in ("iata", "icao", "ident")
+                    if str(airport.get(key) or "").strip()
+                )) or "—"
                 city = airport.get("municipality") or ""
                 country = airport.get("country") or ""
-                label = "{} — {} [{}] ({})".format(airport.get("name", "Airport"), city, code, country)
+                label = "{} — {} [{}] ({})".format(airport.get("name", "Airport"), city, codes, country)
                 self.airport_combo.addItem(label, airport)
             self.airport_combo.setCurrentIndex(-1)
             self.airport_combo.setEditText(current)
@@ -946,9 +950,10 @@ else:
             self.radar_zoom.setValue(max(8, self.radar_zoom.value()))
             self.map_widget.center_on_coordinates(latitude, longitude, self.radar_zoom.value())
             self._apply_radar_center(latitude, longitude, name)
-            self.statusBar().showMessage(
-                "Радар: {} [{}] — {:.5f}, {:.5f}".format(name, code, latitude, longitude), 8000
-            )
+            message = "Радар: {} [{}] — {:.5f}, {:.5f}".format(name, code, latitude, longitude)
+            if self.application_core is None:
+                message += ". LiveFeed не подключён: укажите HAR в Настройки."
+            self.statusBar().showMessage(message, 10000)
 
         def _refresh_airport_catalog(self) -> None:
             self.airport_refresh_button.setEnabled(False)

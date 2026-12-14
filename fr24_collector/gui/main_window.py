@@ -1781,9 +1781,10 @@ else:
                 item = dict(self._flights.get(self._selected_flight_id, {}))
                 allowed = {
                     "fr24_id", "icao24", "callsign", "flight_number", "registration",
-                    "aircraft_type", "origin", "destination", "latitude", "longitude",
+                    "aircraft_type", "aircraft_description", "country_of_reg",
+                    "origin", "destination", "latitude", "longitude",
                     "altitude", "speed", "track", "vertical_speed", "squawk",
-                    "on_ground", "last_seen", "status",
+                    "on_ground", "first_seen", "last_seen", "last_position_time", "status",
                 }
                 for key, value in marker_payload.items():
                     if key in allowed and value is not None:

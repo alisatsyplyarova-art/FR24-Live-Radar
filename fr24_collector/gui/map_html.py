@@ -108,9 +108,11 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
   }}
   window.fr24Map = {{
     updateFlights: function(items) {{
+      const visibleIds = new Set();
       (items || []).forEach(flight => {{
         if (flight.fr24_id == null || flight.latitude == null || flight.longitude == null || !Number.isFinite(Number(flight.latitude)) || !Number.isFinite(Number(flight.longitude))) return;
         const id = String(flight.fr24_id);
+        visibleIds.add(id);
         const point = [Number(flight.latitude), Number(flight.longitude)];
         let marker = markers.get(id);
         if (!marker) {{
@@ -122,6 +124,9 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
           marker.setStyle(styleFor(id));
         }}
         marker.bindTooltip(escapeHtml(flight.callsign || flight.flight_number || id));
+      }});
+      markers.forEach((marker, id) => {{
+        if (!visibleIds.has(id)) {{ map.removeLayer(marker); markers.delete(id); }}
       }});
     }},
     selectFlight: selectFlight,

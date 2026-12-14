@@ -88,7 +88,7 @@ def _unique_airports(items: list[dict]) -> list[dict]:
 def load_airports(cache_path: str | Path) -> list[dict]:
     path = Path(cache_path)
     if not path.exists():
-        return bundled_airports()
+        return _sort_airports(bundled_airports())
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(data, list):

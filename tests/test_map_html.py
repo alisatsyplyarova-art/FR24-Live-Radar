@@ -15,6 +15,7 @@ class MapHtmlTests(unittest.TestCase):
         self.assertIn("updateFlights: function", html)
         self.assertIn("setTrack: function", html)
         self.assertIn("centerOnCoordinates: function", html)
+        self.assertIn("selectAirport(String(airport.icao", html)
         self.assertIn("updateView(center.lat, center.lng, map.getZoom())", html)
 
     def test_custom_provider_url_is_supported(self):

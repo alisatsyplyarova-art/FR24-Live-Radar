@@ -13,6 +13,8 @@ class MapHtmlTests(unittest.TestCase):
         self.assertIn("OpenStreetMap contributors", html)
         self.assertIn("L.tileLayer", html)
         self.assertIn("updateFlights: function", html)
+        self.assertIn("const visibleIds = new Set()", html)
+        self.assertIn("if (!visibleIds.has(id))", html)
         self.assertIn("setTrack: function", html)
         self.assertIn("centerOnCoordinates: function", html)
         self.assertIn("selectAirport(String(airport.icao", html)

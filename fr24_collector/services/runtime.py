@@ -214,12 +214,36 @@ def create_runtime(
         )
         api_settings = settings.get("api", {})
         if api_settings.get("enabled", True):
+            def register_api_area(latitude: float, longitude: float, radius_nm: float) -> None:
+                radius_km = radius_nm * 1.852
+                existing = next(
+                    (area for area in scheduler.areas if area.area_id == "api-v2"),
+                    None,
+                )
+                if existing is not None and (
+                    abs(existing.latitude - latitude) < 1e-5
+                    and abs(existing.longitude - longitude) < 1e-5
+                    and abs(existing.radius_km - radius_km) < 0.01
+                ):
+                    return
+                scheduler.add_or_update(RadarArea(
+                    area_id="api-v2",
+                    name="API radar request",
+                    latitude=latitude,
+                    longitude=longitude,
+                    radius_km=radius_km,
+                    interval_seconds=float(fr24.get("livefeed_interval_seconds", 10)),
+                    priority=100,
+                    enabled=True,
+                ))
+
             api_server = CollectorApiServer(
                 flight_repository=flight_repository,
                 aircraft_repository=aircraft_repository,
                 host=str(api_settings.get("host", "0.0.0.0")),
                 port=int(api_settings.get("port", 8767)),
                 state_provider=lambda: application_core.state.value,
+                area_request_callback=register_api_area,
             )
             api_server.start()
             application_core.closeables = (api_server, writer, transport)

@@ -289,6 +289,7 @@ else:
             self.aircraft_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
             self.aircraft_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
             self.aircraft_table.setSortingEnabled(True)
+            self.aircraft_table.itemSelectionChanged.connect(self._on_aircraft_table_selection)
             layout.addWidget(self.aircraft_table)
             self.tabs.addTab(tab, "Самолёты")
 
@@ -949,6 +950,7 @@ else:
             index = next((i for i, item in enumerate(self._airport_catalog) if item is airport), -1)
             if index >= 0:
                 self.airport_combo.setCurrentIndex(index)
+                self.airport_combo.setEditText(self.airport_combo.itemText(index))
                 self._select_radar_airport(index)
 
         def _select_airport_by_code(self, code: str) -> None:
@@ -957,12 +959,19 @@ else:
                 return
             for index, airport in enumerate(self._airport_catalog):
                 identifiers = {
-                    str(airport.get(key) or "").casefold()
+                    str(airport.get(key) or "").strip().casefold()
                     for key in ("icao", "ident", "iata")
                 }
-                if normalized in identifiers:
+                names = {
+                    str(airport.get(key) or "").strip().casefold()
+                    for key in ("name", "municipality")
+                }
+                if normalized in identifiers or normalized in names:
                     self.airport_combo.setCurrentIndex(index)
+                    label = self.airport_combo.itemText(index)
+                    self.airport_combo.setEditText(label)
                     self._select_radar_airport(index)
+                    self.statusBar().showMessage(f"Аэропорт выбран: {label}", 7000)
                     return
 
         def _select_radar_airport(self, index: int) -> None:
@@ -976,6 +985,7 @@ else:
             self.radar_latitude.setValue(latitude)
             self.radar_longitude.setValue(longitude)
             self.radar_zoom.setValue(max(8, self.radar_zoom.value()))
+            self.airport_combo.setEditText(self.airport_combo.itemText(index))
             self.map_widget.center_on_coordinates(latitude, longitude, self.radar_zoom.value())
             self._apply_radar_center(latitude, longitude, name)
             message = "Радар: {} [{}] — {:.5f}, {:.5f}".format(name, code, latitude, longitude)
@@ -1668,7 +1678,15 @@ else:
                 self._select_flight(str(items[0].data(Qt.ItemDataRole.UserRole)))
 
         def _select_flight(self, fr24_id: str) -> None:
-            self._selected_flight_id = str(fr24_id)
+            self._selected_flight_id = str(fr24_id).strip()
+            if self._selected_flight_id not in self._flights and self.flight_repository is not None:
+                try:
+                    flight = self.flight_repository.get_optional(self._selected_flight_id)
+                    if flight is not None:
+                        self._flights[self._selected_flight_id] = self._flight_payload(flight)
+                        self._refresh_flight_views()
+                except Exception as exc:
+                    self.statusBar().showMessage(f"Не удалось загрузить данные рейса: {exc}", 8000)
             self._show_flight_details(self._selected_flight_id)
             for table in (self.radar_table, self.flights_table):
                 table.blockSignals(True)
@@ -1690,8 +1708,11 @@ else:
                     self.map_widget.clear_track()
 
         def _show_flight_details(self, fr24_id: str) -> None:
-            item = self._flights.get(fr24_id)
+            item = self._flights.get(str(fr24_id))
             if not item:
+                for key in self.detail_labels:
+                    self.detail_labels[key].setText("—")
+                self.detail_labels["fr24_id"].setText(str(fr24_id))
                 return
             values = {
                 "fr24_id": item.get("fr24_id"),
@@ -1731,8 +1752,34 @@ else:
             self.aircraft_table.setRowCount(len(filtered))
             for row, (icao24, values) in enumerate(filtered):
                 for column, value in enumerate(values):
-                    self.aircraft_table.setItem(row, column, QTableWidgetItem(str(value)))
+                    cell = QTableWidgetItem(str(value))
+                    cell.setData(Qt.ItemDataRole.UserRole, str(icao24))
+                    self.aircraft_table.setItem(row, column, cell)
             self.aircraft_table.setSortingEnabled(sorting)
+
+        def _on_aircraft_table_selection(self) -> None:
+            items = self.aircraft_table.selectedItems()
+            if not items:
+                return
+            icao24 = str(items[0].data(Qt.ItemDataRole.UserRole) or "").strip().upper()
+            aircraft = self._aircrafts.get(icao24, {})
+            flight_ids = [str(value) for value in aircraft.get("flight_ids", [])]
+            flight_id = next((value for value in reversed(flight_ids) if value in self._flights), None)
+            if flight_id:
+                self._select_flight(flight_id)
+                self.tabs.setCurrentIndex(0)
+                return
+            values = {
+                "fr24_id": None, "icao24": icao24, "callsign": None,
+                "flight_number": None, "registration": aircraft.get("registration"),
+                "aircraft_type": aircraft.get("aircraft_type"), "route": None,
+                "altitude": None, "speed": None, "track": None,
+                "vertical_speed": None, "squawk": None, "on_ground": None,
+                "last_seen": aircraft.get("last_seen"),
+            }
+            for key, value in values.items():
+                self.detail_labels[key].setText("—" if value is None else str(value))
+            self.tabs.setCurrentIndex(0)
 
         def _set_runtime_status(self, status: str) -> None:
             self.statusBar().showMessage(f"Состояние: {status}")

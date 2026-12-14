@@ -66,6 +66,12 @@ def build_map_html(
 html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background: #e8edf1; }}
 .leaflet-container {{ font-family: sans-serif; }}
 .leaflet-control-attribution {{ font-size: 10px; }}
+.plane-div-icon {{ background: transparent; border: 0; }}
+.plane-marker {{ width: 28px; height: 28px; display:flex; align-items:center; justify-content:center; color:#124b82; font-size:25px; line-height:28px; text-shadow:0 0 2px #fff, 1px 1px 2px #fff; transform-origin:50% 50%; }}
+.flight-card-tooltip {{ background:rgba(255,255,255,.96); border:1px solid #315a7d; border-radius:5px; box-shadow:0 1px 5px rgba(0,0,0,.35); color:#172b3d; padding:4px 7px; white-space:normal; min-width:105px; max-width:190px; font-size:11px; line-height:1.35; }}
+.flight-card-tooltip:before {{ display:none; }}
+.flight-card-title {{ font-weight:700; color:#123e63; }}
+.flight-card-row {{ white-space:nowrap; }}
 #map-error {{ display:none; position:absolute; z-index:1000; top:12px; left:50%; transform:translateX(-50%); padding:8px 12px; background:#fff; border:1px solid #c44; border-radius:6px; color:#922; }}
 </style>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
@@ -106,6 +112,31 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
     highlightFlight(id);
     if (window.fr24Bridge) window.fr24Bridge.selectFlight(selectedId);
   }}
+  function flightIcon(track) {{
+    const heading = Number.isFinite(Number(track)) ? ((Number(track) % 360) + 360) % 360 : 0;
+    return L.divIcon({{ className:'plane-div-icon', iconSize:[28,28], iconAnchor:[14,14],
+      html:'<div class="plane-marker" style="transform:rotate(' + heading + 'deg)">✈</div>' }});
+  }}
+  function flightCard(flight) {{
+    const fields = flight.card_fields || {{ callsign:true, speed:true, altitude:true, origin:true, destination:true }};
+    const rows = [];
+    const add = (enabled, label, value, suffix) => {{
+      if (!enabled) return;
+      const shown = value === null || value === undefined || value === '' ? '—' : escapeHtml(value);
+      rows.push('<div class="flight-card-row">' + label + ': ' + shown + (shown !== '—' ? (suffix || '') : '') + '</div>');
+    }};
+    const callsign = flight.callsign || flight.flight_number || flight.fr24_id || 'Рейс';
+    if (fields.callsign) rows.push('<div class="flight-card-title">' + escapeHtml(callsign) + '</div>');
+    add(fields.flight_number, 'Рейс', flight.flight_number);
+    add(fields.speed, 'Скорость', flight.speed, ' kt');
+    add(fields.altitude, 'Высота', flight.altitude, ' ft');
+    add(fields.origin, 'Вылет', flight.origin);
+    add(fields.destination, 'Назначение', flight.destination);
+    add(fields.aircraft_type, 'Тип', flight.aircraft_type);
+    add(fields.registration, 'Регистрация', flight.registration);
+    add(fields.icao24, 'ICAO24', flight.icao24);
+    return '<div>' + rows.join('') + '</div>';
+  }}
   window.fr24Map = {{
     updateFlights: function(items) {{
       const visibleIds = new Set();
@@ -116,14 +147,14 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
         const point = [Number(flight.latitude), Number(flight.longitude)];
         let marker = markers.get(id);
         if (!marker) {{
-          marker = L.circleMarker(point, styleFor(id)).addTo(map);
+          marker = L.marker(point, {{ icon:flightIcon(flight.track), keyboard:true, title:flight.callsign || id }}).addTo(map);
           marker.on('click', () => selectFlight(id));
           markers.set(id, marker);
         }} else {{
           marker.setLatLng(point);
-          marker.setStyle(styleFor(id));
+          marker.setIcon(flightIcon(flight.track));
         }}
-        marker.bindTooltip(escapeHtml(flight.callsign || flight.flight_number || id));
+        marker.bindTooltip(flightCard(flight), {{ permanent:true, direction:'right', className:'flight-card-tooltip', opacity:0.97, offset:[10,0] }});
       }});
       markers.forEach((marker, id) => {{
         if (!visibleIds.has(id)) {{ map.removeLayer(marker); markers.delete(id); }}

@@ -232,7 +232,7 @@ else:
                 cache_limit_mb=int(map_settings.get("tile_cache_limit_mb", 512)),
             )
             self.map_widget.flightSelected.connect(self._select_flight)
-            self.map_widget.airportSelected.connect(self._select_airport_by_code)
+            self.map_widget.airportSelected.connect(self._select_airport_by_index)
             self.map_widget.mapReady.connect(self._show_airports_on_map)
             splitter.addWidget(self.map_widget)
 
@@ -929,7 +929,11 @@ else:
         def _show_airports_on_map(self) -> None:
             airports = getattr(self, "_airport_catalog", [])
             if airports:
-                self.map_widget.set_airports(airports)
+                map_items = [
+                    {**airport, "_catalog_index": index}
+                    for index, airport in enumerate(airports)
+                ]
+                self.map_widget.set_airports(map_items)
 
         def _populate_airport_combo(self) -> None:
             current = self.airport_combo.currentText() if hasattr(self, "airport_combo") else ""
@@ -973,6 +977,20 @@ else:
                 self.airport_combo.setEditText(self.airport_combo.itemText(index))
                 self._select_radar_airport(index)
 
+        def _select_airport_by_index(self, index: int) -> None:
+            if isinstance(index, bool) or not 0 <= int(index) < len(self._airport_catalog):
+                return
+            index = int(index)
+            label = self.airport_combo.itemText(index)
+            self.airport_combo.blockSignals(True)
+            self.airport_combo.setCurrentIndex(index)
+            self.airport_combo.setEditText(label)
+            if self.airport_combo.lineEdit() is not None:
+                self.airport_combo.lineEdit().setText(label)
+            self.airport_combo.blockSignals(False)
+            self._select_radar_airport(index)
+            self.statusBar().showMessage(f"Аэропорт выбран: {label}", 7000)
+
         def _select_airport_by_code(self, code: str) -> None:
             normalized = str(code).strip().casefold()
             if not normalized:
@@ -989,13 +1007,7 @@ else:
                     if str(airport.get(key) or "").strip()
                 }
                 if normalized in identifiers or normalized in names:
-                    label = self.airport_combo.itemText(index)
-                    self.airport_combo.blockSignals(True)
-                    self.airport_combo.setCurrentIndex(index)
-                    self.airport_combo.setEditText(label)
-                    self.airport_combo.blockSignals(False)
-                    self._select_radar_airport(index)
-                    self.statusBar().showMessage(f"Аэропорт выбран: {label}", 7000)
+                    self._select_airport_by_index(index)
                     return
             self.statusBar().showMessage(f"Аэропорт «{code}» не найден в загруженном каталоге.", 7000)
 
@@ -1013,7 +1025,10 @@ else:
             self.radar_latitude.setValue(latitude)
             self.radar_longitude.setValue(longitude)
             self.radar_zoom.setValue(max(8, self.radar_zoom.value()))
-            self.airport_combo.setEditText(self.airport_combo.itemText(index))
+            label = self.airport_combo.itemText(index)
+            self.airport_combo.setEditText(label)
+            if self.airport_combo.lineEdit() is not None:
+                self.airport_combo.lineEdit().setText(label)
             self.map_widget.center_on_coordinates(latitude, longitude, self.radar_zoom.value())
             self._apply_radar_center(latitude, longitude, name)
             message = "Радар: {} [{}] — {:.5f}, {:.5f}".format(name, code, latitude, longitude)

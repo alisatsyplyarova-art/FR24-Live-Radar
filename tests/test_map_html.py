@@ -19,6 +19,7 @@ class MapHtmlTests(unittest.TestCase):
         self.assertIn("centerOnCoordinates: function", html)
         self.assertIn("const catalogIndex = Number(airport._catalog_index)", html)
         self.assertIn("window.fr24Bridge.selectAirport(catalogIndex)", html)
+        self.assertIn("window.fr24Bridge.mapReady()", html)
         self.assertIn("updateView(center.lat, center.lng, map.getZoom())", html)
 
     def test_aircraft_are_heading_oriented_icons_with_permanent_data_cards(self):
@@ -34,6 +35,7 @@ class MapHtmlTests(unittest.TestCase):
         self.assertIn("pendingFlightSelection = selection", html)
         self.assertIn("if (pendingFlightSelection) sendFlightSelection(pendingFlightSelection)", html)
         self.assertIn("function initializeBridge(attempt)", html)
+        self.assertIn("window.fr24Bridge.mapReady()", html)
         self.assertIn("typeof qt !== 'undefined' && qt.webChannelTransport", html)
         self.assertIn("window.setTimeout(() => initializeBridge(attempt + 1), 100)", html)
         self.assertIn(".plane-marker.selected::after", html)

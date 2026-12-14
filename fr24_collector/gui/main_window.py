@@ -18,6 +18,24 @@ from ..network.areas import RadarArea
 from .map_widget import MapWidget
 
 
+def merge_flight_selection_payload(
+    cached: dict[str, Any] | None,
+    stored: dict[str, Any] | None,
+    marker: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Merge cached, persisted and live marker values without losing real data.
+
+    The persisted archive refreshes incomplete event-cache entries; the marker
+    payload wins for fields that are newer in the currently displayed LiveFeed.
+    """
+    merged: dict[str, Any] = {}
+    for source in (cached, stored, marker):
+        if not isinstance(source, dict):
+            continue
+        merged.update({key: value for key, value in source.items() if value is not None})
+    return merged
+
+
 try:
     from PySide6.QtCore import QDateTime, QObject, QRunnable, QThread, QThreadPool, QTimer, Qt, Signal, Slot
     from PySide6.QtWidgets import (
@@ -1785,35 +1803,67 @@ else:
                 self._select_flight(str(items[0].data(Qt.ItemDataRole.UserRole)))
 
         def _select_flight(self, fr24_id: str, payload_json: str = "") -> None:
-            self._selected_flight_id = str(fr24_id).strip()
-            if not self._selected_flight_id:
+            identifier = str(fr24_id).strip()
+            if not identifier:
                 return
-            if self._selected_flight_id not in self._flights and self.flight_repository is not None:
-                try:
-                    flight = self.flight_repository.get_optional(self._selected_flight_id)
-                    if flight is not None:
-                        self._flights[self._selected_flight_id] = self._flight_payload(flight)
-                except Exception as exc:
-                    self.statusBar().showMessage(f"Не удалось загрузить данные рейса: {exc}", 8000)
+            self._selected_flight_id = identifier
+
             try:
                 marker_payload = json.loads(payload_json) if payload_json else {}
             except (TypeError, ValueError):
                 marker_payload = {}
-            if isinstance(marker_payload, dict):
-                item = dict(self._flights.get(self._selected_flight_id, {}))
-                allowed = {
-                    "fr24_id", "icao24", "callsign", "flight_number", "registration",
-                    "aircraft_type", "aircraft_description", "country_of_reg",
-                    "origin", "destination", "latitude", "longitude",
-                    "altitude", "speed", "track", "vertical_speed", "squawk",
-                    "on_ground", "first_seen", "last_seen", "last_position_time", "status",
-                }
-                for key, value in marker_payload.items():
-                    if key in allowed and value is not None:
-                        item[key] = value
-                item["fr24_id"] = self._selected_flight_id
-                self._flights[self._selected_flight_id] = item
-            self._show_flight_details(self._selected_flight_id)
+            if not isinstance(marker_payload, dict):
+                marker_payload = {}
+
+            # Always re-read the archive. FlightUpdated can arrive before the
+            # asynchronous ArchiveWriter has persisted the complete Flight;
+            # in that case the event cache contains only a partial payload.
+            stored_payload = None
+            if self.flight_repository is not None:
+                try:
+                    flight = self.flight_repository.get_optional(identifier)
+                    if flight is not None:
+                        stored_payload = self._flight_payload(flight)
+                except Exception as exc:
+                    self.statusBar().showMessage(
+                        f"Не удалось обновить данные рейса из архива: {exc}", 8000
+                    )
+
+            allowed = {
+                "fr24_id", "icao24", "callsign", "flight_number", "registration",
+                "aircraft_type", "aircraft_description", "country_of_reg",
+                "origin", "destination", "latitude", "longitude",
+                "altitude", "speed", "track", "vertical_speed", "squawk",
+                "on_ground", "first_seen", "last_seen", "last_position_time", "status",
+            }
+            marker_payload = {
+                key: value for key, value in marker_payload.items()
+                if key in allowed and value is not None
+            }
+            item = merge_flight_selection_payload(
+                self._flights.get(identifier),
+                stored_payload,
+                marker_payload,
+            )
+            item["fr24_id"] = identifier
+            self._flights[identifier] = item
+            self._show_flight_details(identifier)
+            populated = sum(
+                item.get(key) is not None
+                for key in (
+                    "icao24", "callsign", "flight_number", "registration",
+                    "aircraft_type", "origin", "destination", "altitude",
+                    "speed", "track", "vertical_speed", "squawk", "on_ground",
+                )
+            )
+            if populated:
+                self.statusBar().showMessage(
+                    f"Выбран рейс {identifier}: загружены данные ({populated} полей).", 5000
+                )
+            else:
+                self.statusBar().showMessage(
+                    f"Рейс {identifier} выбран, но данных пока нет ни в LiveFeed, ни в архиве.", 8000
+                )
             for table in (self.radar_table, self.flights_table):
                 table.blockSignals(True)
                 for row in range(table.rowCount()):

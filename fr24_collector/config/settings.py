@@ -20,6 +20,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "general": {"language": "ru", "theme": "system", "start_minimized": False},
     "fr24": {"livefeed_interval_seconds": 10, "timeout_seconds": 20, "min_request_interval_seconds": 1.0, "har_path": ""},
     "radar": {"areas": []},
+    "api": {"enabled": True, "host": "0.0.0.0", "port": 8767},
     "map": {
         "provider": "openstreetmap",
         "tile_url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -111,6 +112,17 @@ def validate_settings(data: dict[str, Any]) -> dict[str, Any]:
         latitude, longitude, radius, area_interval = numeric
         if not -90 <= latitude <= 90 or not -180 <= longitude <= 180 or not 0 < radius <= 20000 or area_interval < 1:
             raise SettingsError(f"Radar area {area_id} is outside allowed bounds")
+    api_settings = data.get("api", {})
+    if not isinstance(api_settings, dict):
+        raise SettingsError("api settings must be an object")
+    if not isinstance(api_settings.get("enabled", True), bool):
+        raise SettingsError("api.enabled must be boolean")
+    api_host = api_settings.get("host", "0.0.0.0")
+    if not isinstance(api_host, str) or not api_host.strip() or len(api_host) > 255:
+        raise SettingsError("api.host must be a non-empty host name or IP address")
+    api_port = api_settings.get("port", 8767)
+    if not isinstance(api_port, int) or isinstance(api_port, bool) or not 1 <= api_port <= 65535:
+        raise SettingsError("api.port must be an integer between 1 and 65535")
     map_settings = data.get("map", {})
     if not isinstance(map_settings, dict):
         raise SettingsError("map settings must be an object")

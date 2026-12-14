@@ -27,6 +27,20 @@ class AirportCatalogTests(unittest.TestCase):
             self.assertTrue(any(item.get("icao") == "EGLL" for item in airports))
             self.assertTrue(any(item.get("icao") == "UWWW" for item in airports))
 
+    def test_airports_are_sorted_by_city_then_name_case_insensitively(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "airports.json"
+            cached = [
+                {"icao": "ZZZZ", "iata": "ZZZ", "name": "Zulu Airport", "municipality": "Baku", "country": "Azerbaijan", "latitude": 40.0, "longitude": 50.0},
+                {"icao": "YYYY", "iata": "YYY", "name": "Alpha Airport", "municipality": "Baku", "country": "Azerbaijan", "latitude": 40.1, "longitude": 50.1},
+                {"icao": "XXXX", "iata": "XXX", "name": "Middle Airport", "municipality": "Aachen", "country": "Germany", "latitude": 50.0, "longitude": 6.0},
+            ]
+            path.write_text(json.dumps(cached), encoding="utf-8")
+            airports = load_airports(path)
+            positions = {item["icao"]: index for index, item in enumerate(airports)}
+            self.assertLess(positions["XXXX"], positions["YYYY"])
+            self.assertLess(positions["YYYY"], positions["ZZZZ"])
+
     def test_missing_cache_returns_world_catalog(self):
         with tempfile.TemporaryDirectory() as directory:
             airports = load_airports(Path(directory) / "missing.json")

@@ -114,6 +114,37 @@ class CollectorApiTests(unittest.TestCase):
         finally:
             server.close()
 
+    def test_v2_excludes_old_position_even_when_flight_was_recently_seen(self):
+        now = datetime.now(timezone.utc)
+        fresh = Flight(
+            fr24_id="FRESH01",
+            latitude=FieldValue(54.91, observed_at=now, updated_at=now),
+            longitude=FieldValue(82.33, observed_at=now, updated_at=now),
+            last_seen=now,
+            last_position_time=now,
+        )
+        stale = Flight(
+            fr24_id="STALE01",
+            latitude=FieldValue(54.92, observed_at=now, updated_at=now),
+            longitude=FieldValue(82.34, observed_at=now, updated_at=now),
+            last_seen=now,
+            last_position_time=now - __import__("datetime").timedelta(minutes=5),
+        )
+        server = CollectorApiServer(
+            flight_repository=Repository([fresh, stale]),
+            aircraft_repository=Repository([]),
+            host="127.0.0.1",
+            port=0,
+        )
+        server.start()
+        try:
+            with urlopen(f"http://127.0.0.1:{server.bound_port}/v2/lat/54.91/lon/82.33/dist/50", timeout=3) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(payload["total"], 1)
+            self.assertEqual(payload["ac"][0]["fr24_id"], "FRESH01")
+        finally:
+            server.close()
+
     def test_v2_route_rejects_radius_above_standard_limit(self):
         server = CollectorApiServer(
             flight_repository=Repository([]),

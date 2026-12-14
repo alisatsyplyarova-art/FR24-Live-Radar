@@ -115,7 +115,7 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
   function flightIcon(track) {{
     const heading = Number.isFinite(Number(track)) ? ((Number(track) % 360) + 360) % 360 : 0;
     return L.divIcon({{ className:'plane-div-icon', iconSize:[28,28], iconAnchor:[14,14],
-      html:'<div class="plane-marker" style="transform:rotate(' + heading + 'deg)"><svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true"><path d="M12 1.5 15 10l7 3v3l-7-1.5-1 6.5 3 2v1.5L12 23l-5 1.5V23l3-2-1-6.5L2 16v-3l7-3z" fill="currentColor" stroke="#fff" stroke-width=".65" stroke-linejoin="round"/></svg></div>' }});
+      html:'<div class="plane-marker" style="transform:rotate(' + heading + 'deg)"><svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true"><path d="M12 1.1c-.75 0-1.25.7-1.48 1.55L8.7 9.8 2.15 13.2c-.55.28-.9.84-.9 1.45v1.1l7.1-1.75-.9 5.25-2.15 1.55v1.2l6.7-1.65 6.7 1.65v-1.2l-2.15-1.55-.9-5.25 7.1 1.75v-1.1c0-.61-.35-1.17-.9-1.45L15.3 9.8l-1.82-7.15C13.25 1.8 12.75 1.1 12 1.1z" fill="currentColor" stroke="#fff" stroke-width=".7" stroke-linejoin="round"/></svg></div>' }});
   }}
   function flightCard(flight) {{
     const fields = flight.card_fields || {{ callsign:true, speed:true, altitude:true, origin:true, destination:true }};
@@ -175,7 +175,10 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
         const marker = L.circleMarker([lat, lon], {{ radius: 4, color: '#183d2b', weight: 1, fillColor: '#55b879', fillOpacity: 0.9 }});
         marker.bindPopup('<b>' + name + '</b><br>' + escapeHtml(code) + '<br>' + city + (country ? ', ' + country : ''));
         marker.bindTooltip(escapeHtml(code || name));
-        marker.on('click', () => {{ if (window.fr24Bridge && code) window.fr24Bridge.selectAirport(String(airport.icao || airport.ident || airport.iata || '')); }});
+        marker.on('click', () => {{
+          const selection = String(airport.icao || airport.ident || airport.iata || airport.name || airport.municipality || '');
+          if (window.fr24Bridge && selection) window.fr24Bridge.selectAirport(selection);
+        }});
         marker.addTo(airportLayer);
       }});
     }},

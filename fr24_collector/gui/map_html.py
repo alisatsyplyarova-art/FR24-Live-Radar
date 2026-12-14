@@ -250,6 +250,7 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
         bridgeReady = Boolean(window.fr24Bridge);
         bridgeInitializing = false;
         if (pendingFlightSelection) sendFlightSelection(pendingFlightSelection);
+        window.fr24Bridge.mapReady();
       }});
       return;
     }}

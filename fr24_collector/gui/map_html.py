@@ -193,8 +193,10 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
         marker.bindPopup('<b>' + name + '</b><br>' + escapeHtml(code) + '<br>' + city + (country ? ', ' + country : ''));
         marker.bindTooltip(escapeHtml(code || name));
         marker.on('click', () => {{
-          const selection = String(airport.icao || airport.ident || airport.iata || airport.name || airport.municipality || '');
-          if (window.fr24Bridge && selection) window.fr24Bridge.selectAirport(selection);
+          const catalogIndex = Number(airport._catalog_index);
+          if (window.fr24Bridge && Number.isInteger(catalogIndex) && catalogIndex >= 0) {{
+            window.fr24Bridge.selectAirport(catalogIndex);
+          }}
         }});
         marker.addTo(airportLayer);
       }});

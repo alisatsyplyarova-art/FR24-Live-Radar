@@ -27,6 +27,11 @@ else:
         flightSelected = Signal(str, str)
         airportSelected = Signal(int)
         viewChanged = Signal(float, float, int)
+        initialized = Signal()
+
+        @Slot()
+        def mapReady(self) -> None:
+            self.initialized.emit()
 
         @Slot(str, str)
         def selectFlight(self, fr24_id: str, payload_json: str) -> None:
@@ -95,6 +100,7 @@ else:
             self._bridge.flightSelected.connect(self.flightSelected.emit)
             self._bridge.airportSelected.connect(self.airportSelected.emit)
             self._bridge.viewChanged.connect(self._on_view_changed)
+            self._bridge.initialized.connect(self._on_map_ready)
             self._channel.registerObject("bridge", self._bridge)
             self._page.setWebChannel(self._channel)
 
@@ -115,9 +121,12 @@ else:
             )
 
         def _on_load_finished(self, ok: bool) -> None:
-            self._ready = bool(ok)
-            if not ok:
-                return
+            # loadFinished only means the HTML document loaded. Leaflet and the
+            # WebChannel may still be initializing, so wait for JS mapReady().
+            self._ready = False
+
+        def _on_map_ready(self) -> None:
+            self._ready = True
             self.mapReady.emit()
             if self._pending_flights:
                 self.update_flights(self._pending_flights)

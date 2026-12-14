@@ -32,8 +32,8 @@
 
 ## Проверки
 
-- Unit workflow: run [49296789461](https://github.com/alisatsyplyarova-art/FR24-Live-Radar/actions/runs/49296789461), commit `99805b16bba5600d6b260da060d1618ae5a4c28c`: **189 tests passed**, workflow success.
-- Windows workflow: run [49296789446](https://github.com/alisatsyplyarova-art/FR24-Live-Radar/actions/runs/49296789446), тот же commit. На момент создания checkpoint сборка была в процессе; EXE для этого commit не считать подтверждённым до успешных build, smoke-test и artifact upload.
+- Unit workflow: run [49297079987](https://github.com/alisatsyplyarova-art/FR24-Live-Radar/actions/runs/49297079987), commit `25039600726501a8c2cec3bfa0d7bc3abb4c7ef8`: **189 tests passed**, workflow success.
+- Windows workflow: run [49297080137](https://github.com/alisatsyplyarova-art/FR24-Live-Radar/actions/runs/49297080137), тот же commit. Повторный Windows run выполняется; предыдущий run [49296789446](https://github.com/alisatsyplyarova-art/FR24-Live-Radar/actions/runs/49296789446) выявил открытый RotatingFileHandler в тесте на Windows. Тест исправлен: обработчик закрывается в finally. До успешных build, smoke-test и artifact upload EXE для текущего commit не подтверждён.
 - Предыдущий подтверждённый Windows artifact версии 0.1.5: artifact ID `16751709265`, имя `FR24Collector-v0.1.5-Windows-x64`, срок хранения до 2026-12-21 13:02:54 UTC. Он собран из commit `02af70b12e653ab4e3476e455b4f357e6d14505b`, то есть до добавления diagnostics logging.
 
 ## Следующие задачи

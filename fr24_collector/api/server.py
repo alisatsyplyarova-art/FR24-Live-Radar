@@ -21,7 +21,7 @@ from urllib.parse import unquote, urlsplit
 logger = logging.getLogger("fr24_collector.api")
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _V2_ROUTE = re.compile(
-    r"^/v2/lat/(-?\d+(?:\.\d+)?)/lon/(-?\d+(?:\.\d+)?)/dist/(\d+(?:\.\d+)?)$"
+    r"^/v2/lat/(-?\d+(?:\.\d+)?)/lon/(-?\d+(?:\.\d+)?)/dist/(-?\d+(?:\.\d+)?)$"
 )
 _EARTH_RADIUS_NM = 3440.065
 _API_MAX_RADIUS_NM = 500.0

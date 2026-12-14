@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ..config.settings import save_settings
+from ..airports import load_airports, download_russian_airports
 from .. import __version__
 from ..core.events import EventBus
 from ..archive.retention import TrackRetentionPolicy
@@ -635,6 +636,23 @@ else:
             radar = self.settings.setdefault("radar", {})
             self._radar_areas = list(radar.get("areas", []))
             area_form = QFormLayout()
+            self.airport_catalog_path = self.settings_path.parent / "airport-catalog-russia.json"
+            self.airport_combo = QComboBox()
+            self.airport_combo.setEditable(True)
+            self.airport_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+            self.airport_apply_button = QPushButton("Подставить координаты")
+            self.airport_apply_button.clicked.connect(self._apply_selected_airport)
+            self.airport_refresh_button = QPushButton("Загрузить все аэропорты России")
+            self.airport_refresh_button.clicked.connect(self._refresh_airport_catalog)
+            airport_row = QWidget()
+            airport_row_layout = QHBoxLayout(airport_row)
+            airport_row_layout.setContentsMargins(0, 0, 0, 0)
+            airport_row_layout.addWidget(self.airport_combo, 1)
+            airport_row_layout.addWidget(self.airport_apply_button)
+            airport_row_layout.addWidget(self.airport_refresh_button)
+            area_form.addRow("Аэропорт / центр радара", airport_row)
+            self._airport_catalog = load_airports(self.airport_catalog_path)
+            self._populate_airport_combo()
             self.area_id = QLineEdit("radar-1")
             self.area_name = QLineEdit("Основная область")
             self.area_latitude = QDoubleSpinBox()
@@ -762,6 +780,57 @@ else:
             layout.addWidget(self.save_settings_button)
             layout.addStretch(1)
             self.tabs.addTab(tab, "Настройки")
+
+        def _populate_airport_combo(self) -> None:
+            current = self.airport_combo.currentText() if hasattr(self, "airport_combo") else ""
+            self.airport_combo.clear()
+            for airport in self._airport_catalog:
+                code = airport.get("iata") or airport.get("icao") or airport.get("ident") or "—"
+                city = airport.get("municipality") or ""
+                label = "{} — {} [{}]".format(airport.get("name", "Airport"), city, code)
+                self.airport_combo.addItem(label, airport)
+            if current:
+                self.airport_combo.setCurrentText(current)
+
+        def _apply_selected_airport(self) -> None:
+            airport = self.airport_combo.currentData()
+            if not isinstance(airport, dict):
+                QMessageBox.information(self, "Аэропорт", "Выберите аэропорт из выпадающего списка.")
+                return
+            self.area_latitude.setValue(float(airport["latitude"]))
+            self.area_longitude.setValue(float(airport["longitude"]))
+            code = airport.get("icao") or airport.get("ident") or airport.get("iata") or "airport"
+            self.area_id.setText("airport-" + str(code).lower())
+            self.area_name.setText(str(airport.get("name") or "Аэропорт"))
+            self.statusBar().showMessage(
+                "Координаты установлены: {:.5f}, {:.5f}".format(self.area_latitude.value(), self.area_longitude.value()),
+                7000,
+            )
+
+        def _refresh_airport_catalog(self) -> None:
+            self.airport_refresh_button.setEnabled(False)
+            self.airport_refresh_button.setText("Загрузка…")
+            worker = _BackgroundTask(lambda: download_russian_airports(self.airport_catalog_path))
+            worker.signals.completed.connect(self._airport_catalog_loaded)
+            worker.signals.failed.connect(self._airport_catalog_failed)
+            self._airport_catalog_worker = worker
+            QThreadPool.globalInstance().start(worker)
+
+        def _airport_catalog_loaded(self, airports) -> None:
+            self._airport_catalog = airports
+            self._populate_airport_combo()
+            self.airport_refresh_button.setEnabled(True)
+            self.airport_refresh_button.setText("Обновить аэропорты России")
+            russian_count = sum(1 for item in airports if item.get("country") == "Russia")
+            self.statusBar().showMessage(
+                "Каталог обновлён: {} аэропортов России и {} крупных аэропортов мира".format(russian_count, len(airports) - russian_count),
+                10000,
+            )
+
+        def _airport_catalog_failed(self, message: str) -> None:
+            self.airport_refresh_button.setEnabled(True)
+            self.airport_refresh_button.setText("Повторить загрузку аэропортов России")
+            QMessageBox.warning(self, "Каталог аэропортов", "Не удалось загрузить каталог OurAirports. Доступны встроенные крупные аэропорты мира.\n" + message)
 
         def _browse_har(self) -> None:
             selected, _ = QFileDialog.getOpenFileName(

@@ -67,6 +67,18 @@ class SettingsTests(unittest.TestCase):
         with self.assertRaises(SettingsError):
             validate_settings(data)
 
+    def test_aircraft_map_card_fields_default_and_validation(self):
+        fields = DEFAULT_SETTINGS["map"]["flight_card_fields"]
+        self.assertTrue(fields["callsign"])
+        self.assertTrue(fields["speed"])
+        self.assertTrue(fields["altitude"])
+        data = json.loads(json.dumps(DEFAULT_SETTINGS))
+        data["map"]["flight_card_fields"]["speed"] = False
+        self.assertFalse(validate_settings(data)["map"]["flight_card_fields"]["speed"])
+        data["map"]["flight_card_fields"]["speed"] = "yes"
+        with self.assertRaises(SettingsError):
+            validate_settings(data)
+
     def test_custom_online_map_provider_is_supported(self):
         data = json.loads(json.dumps(DEFAULT_SETTINGS))
         data["map"]["provider"] = "custom"

@@ -8,7 +8,9 @@ The active application is the new **FR24 Collector** (PySide6 + Leaflet), launch
 
 ### Radar screen
 
-- Search and select an airport by name, city, IATA or ICAO code directly above the map.
+- Search and select an airport by name, city, IATA or ICAO code directly above the map; suggestions appear while typing.
+- Airport choices are sorted alphabetically by city, then by airport name. Clicking an airport marker immediately fills the search field and selects it as the radar center.
+- Aircraft use heading-rotated airplane icons. Always-visible map cards show configurable fields (callsign, speed, altitude, origin/destination, flight number, type, registration and ICAO24); choose visible fields in Settings.
 - Selecting an airport recenters the map and updates the primary LiveFeed radar area.
 - Airport markers on the map can also be clicked to select that airport as the radar center.
 - Manual latitude/longitude entry updates both the map and the primary collection area.

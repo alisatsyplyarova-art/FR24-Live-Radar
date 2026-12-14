@@ -46,12 +46,17 @@ class LoggingConfigurationTests(unittest.TestCase):
     def test_configures_utf8_rotating_log_file(self):
         with tempfile.TemporaryDirectory() as directory:
             logger = configure_logging(directory, max_bytes=1024, backup_count=2)
-            logger.info("Проверка Cookie: private-value")
-            for handler in logger.handlers:
-                handler.flush()
-            content = (Path(directory) / "fr24-collector.log").read_text(encoding="utf-8")
-            self.assertIn("Проверка", content)
-            self.assertNotIn("private-value", content)
+            try:
+                logger.info("Проверка Cookie: private-value")
+                for handler in logger.handlers:
+                    handler.flush()
+                content = (Path(directory) / "fr24-collector.log").read_text(encoding="utf-8")
+                self.assertIn("Проверка", content)
+                self.assertNotIn("private-value", content)
+            finally:
+                for handler in tuple(logger.handlers):
+                    logger.removeHandler(handler)
+                    handler.close()
 
     def test_rejects_invalid_rotation_limits(self):
         with tempfile.TemporaryDirectory() as directory:

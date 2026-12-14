@@ -137,7 +137,7 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
         const marker = L.circleMarker([lat, lon], {{ radius: 4, color: '#183d2b', weight: 1, fillColor: '#55b879', fillOpacity: 0.9 }});
         marker.bindPopup('<b>' + name + '</b><br>' + escapeHtml(code) + '<br>' + city + (country ? ', ' + country : ''));
         marker.bindTooltip(escapeHtml(code || name));
-        marker.on('click', () => { if (window.fr24Bridge && code) window.fr24Bridge.selectAirport(String(airport.icao || airport.ident || airport.iata || '')); });
+        marker.on('click', () => {{ if (window.fr24Bridge && code) window.fr24Bridge.selectAirport(String(airport.icao || airport.ident || airport.iata || '')); }});
         marker.addTo(airportLayer);
       }});
     }},

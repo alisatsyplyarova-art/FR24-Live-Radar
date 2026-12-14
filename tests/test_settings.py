@@ -53,6 +53,16 @@ class SettingsTests(unittest.TestCase):
         with self.assertRaises(SettingsError):
             validate_settings(data)
 
+    def test_live_marker_freshness_setting_is_bounded(self):
+        self.assertEqual(DEFAULT_SETTINGS["map"]["flight_marker_max_age_seconds"], 300)
+        data = json.loads(json.dumps(DEFAULT_SETTINGS))
+        data["map"]["flight_marker_max_age_seconds"] = 10
+        with self.assertRaises(SettingsError):
+            validate_settings(data)
+        data["map"]["flight_marker_max_age_seconds"] = 3601
+        with self.assertRaises(SettingsError):
+            validate_settings(data)
+
     def test_collector_api_defaults_and_validation(self):
         self.assertTrue(DEFAULT_SETTINGS["api"]["enabled"])
         self.assertEqual(DEFAULT_SETTINGS["api"]["host"], "0.0.0.0")

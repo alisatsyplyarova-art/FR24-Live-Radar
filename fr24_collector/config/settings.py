@@ -27,6 +27,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         "attribution": "© OpenStreetMap contributors",
         "style": "default",
         "max_zoom": 19,
+        "flight_marker_max_age_seconds": 300,
         "tile_cache_limit_mb": 512,
         "flight_card_fields": {
             "callsign": True, "speed": True, "altitude": True,

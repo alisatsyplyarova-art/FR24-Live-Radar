@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ..config.settings import save_settings
+from .. import __version__
 from ..core.events import EventBus
 from ..archive.retention import TrackRetentionPolicy
 from ..archive.capture_retention import RawCaptureRetentionPolicy
@@ -96,7 +97,7 @@ else:
             self._relay.received.connect(self._on_event)
             self._unsubscribe = self.event_bus.subscribe("*", self._relay.received.emit)
 
-            self.setWindowTitle("FR24 Collector")
+            self.setWindowTitle(f"FR24 Collector v{__version__}")
             self.resize(1500, 900)
             self.tabs = QTabWidget(self)
             self.setCentralWidget(self.tabs)

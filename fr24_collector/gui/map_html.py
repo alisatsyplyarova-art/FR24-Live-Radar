@@ -118,7 +118,8 @@ html, body, #map {{ height: 100%; width: 100%; margin: 0; padding: 0; background
       html:'<div class="plane-marker" style="transform:rotate(' + heading + 'deg)"><svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true"><path d="M12 1.1c-.75 0-1.25.7-1.48 1.55L8.7 9.8 2.15 13.2c-.55.28-.9.84-.9 1.45v1.1l7.1-1.75-.9 5.25-2.15 1.55v1.2l6.7-1.65 6.7 1.65v-1.2l-2.15-1.55-.9-5.25 7.1 1.75v-1.1c0-.61-.35-1.17-.9-1.45L15.3 9.8l-1.82-7.15C13.25 1.8 12.75 1.1 12 1.1z" fill="currentColor" stroke="#fff" stroke-width=".7" stroke-linejoin="round"/></svg></div>' }});
   }}
   function flightCard(flight) {{
-    const fields = flight.card_fields || {{ callsign:true, speed:true, altitude:true, origin:true, destination:true }};
+    const fields = Object.assign({{ callsign:true, speed:true, altitude:true, origin:true, destination:true,
+      flight_number:false, aircraft_type:false, registration:false, icao24:false }}, flight.card_fields || {{}});
     const rows = [];
     const add = (enabled, label, value, suffix) => {{
       if (!enabled) return;

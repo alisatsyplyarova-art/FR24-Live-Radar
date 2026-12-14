@@ -1,11 +1,13 @@
 """Desktop application entry point."""
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 import sys
 
 from ..config.settings import load_settings, save_settings
+from ..core.diagnostics import configure_logging, redact_sensitive_text
 from ..core.events import EventBus
 from ..services.runtime import create_runtime
 from .main_window import MainWindow
@@ -45,6 +47,8 @@ def run_gui(
     ):
         raise ValueError("smoke_test_seconds must be an integer between 1 and 60")
     path = Path(settings_path) if settings_path is not None else default_settings_path()
+    logger = configure_logging(path.parent.parent / "logs")
+    logger.info("Starting FR24 Collector GUI")
     settings = load_settings(path)
     if not settings.get("fr24", {}).get("har_path"):
         candidates = (
@@ -56,6 +60,7 @@ def run_gui(
         if detected_har is not None:
             settings.setdefault("fr24", {})["har_path"] = str(detected_har)
             save_settings(path, settings)
+            logger.info("Detected local HAR template")
     app = QApplication(argv if argv is not None else sys.argv)
     app.setApplicationName("FR24 Collector")
     app.setOrganizationName("FR24 Collector")
@@ -65,8 +70,10 @@ def run_gui(
     if application_core is None and settings.get("fr24", {}).get("har_path") and settings.get("radar", {}).get("areas"):
         try:
             runtime = create_runtime(path, event_bus=bus)
+            logger.info("Collector runtime initialized")
         except Exception as exc:
-            startup_error = str(exc)
+            startup_error = redact_sensitive_text(str(exc))
+            logger.exception("Collector runtime initialization failed")
     window = MainWindow(
         settings=settings,
         settings_path=path,
@@ -83,7 +90,9 @@ def run_gui(
     window.show()
     if smoke_test_seconds is not None:
         QTimer.singleShot(smoke_test_seconds * 1000, window.close)
-    return app.exec()
+    result = app.exec()
+    logger.info("FR24 Collector GUI stopped with exit code %s", result)
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:

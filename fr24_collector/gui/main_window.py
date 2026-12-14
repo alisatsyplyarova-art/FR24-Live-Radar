@@ -152,6 +152,30 @@ else:
             controls.addStretch(1)
             outer.addLayout(controls)
 
+            coordinate_row = QHBoxLayout()
+            map_settings = self.settings.get("map", {})
+            self.radar_latitude = QDoubleSpinBox()
+            self.radar_latitude.setRange(-90, 90)
+            self.radar_latitude.setDecimals(5)
+            self.radar_latitude.setValue(float(map_settings.get("center", [40.0, 50.0])[0]))
+            self.radar_longitude = QDoubleSpinBox()
+            self.radar_longitude.setRange(-180, 180)
+            self.radar_longitude.setDecimals(5)
+            self.radar_longitude.setValue(float(map_settings.get("center", [40.0, 50.0])[1]))
+            self.radar_zoom = QSpinBox()
+            self.radar_zoom.setRange(1, int(map_settings.get("max_zoom", 19)))
+            self.radar_zoom.setValue(int(map_settings.get("zoom", 5)))
+            coordinate_row.addWidget(QLabel("Широта"))
+            coordinate_row.addWidget(self.radar_latitude)
+            coordinate_row.addWidget(QLabel("Долгота"))
+            coordinate_row.addWidget(self.radar_longitude)
+            coordinate_row.addWidget(QLabel("Масштаб"))
+            coordinate_row.addWidget(self.radar_zoom)
+            self.center_map_button = QPushButton("Перейти к координатам")
+            self.center_map_button.clicked.connect(self._center_map_from_inputs)
+            coordinate_row.addWidget(self.center_map_button)
+            outer.addLayout(coordinate_row)
+
             splitter = QSplitter(Qt.Orientation.Horizontal, tab)
             self.radar_table = self._new_flight_table()
             self.radar_table.itemSelectionChanged.connect(self._on_table_selection)
@@ -169,6 +193,7 @@ else:
                 cache_limit_mb=int(map_settings.get("tile_cache_limit_mb", 512)),
             )
             self.map_widget.flightSelected.connect(self._select_flight)
+            self.map_widget.mapReady.connect(self._show_airports_on_map)
             splitter.addWidget(self.map_widget)
 
             details = QWidget()
@@ -642,7 +667,7 @@ else:
             self.airport_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
             self.airport_apply_button = QPushButton("Подставить координаты")
             self.airport_apply_button.clicked.connect(self._apply_selected_airport)
-            self.airport_refresh_button = QPushButton("Загрузить все аэропорты России")
+            self.airport_refresh_button = QPushButton("Загрузить аэропорты России и крупные аэропорты мира")
             self.airport_refresh_button.clicked.connect(self._refresh_airport_catalog)
             airport_row = QWidget()
             airport_row_layout = QHBoxLayout(airport_row)
@@ -653,6 +678,7 @@ else:
             area_form.addRow("Аэропорт / центр радара", airport_row)
             self._airport_catalog = load_airports(self.airport_catalog_path)
             self._populate_airport_combo()
+            self._show_airports_on_map()
             self.area_id = QLineEdit("radar-1")
             self.area_name = QLineEdit("Основная область")
             self.area_latitude = QDoubleSpinBox()
@@ -781,6 +807,23 @@ else:
             layout.addStretch(1)
             self.tabs.addTab(tab, "Настройки")
 
+        def _center_map_from_inputs(self) -> None:
+            latitude = self.radar_latitude.value()
+            longitude = self.radar_longitude.value()
+            zoom = self.radar_zoom.value()
+            self.map_widget.center_on_coordinates(latitude, longitude, zoom)
+            map_settings = self.settings.setdefault("map", {})
+            map_settings["center"] = [latitude, longitude]
+            map_settings["zoom"] = zoom
+            self.statusBar().showMessage(
+                "Карта перемещена: {:.5f}, {:.5f}".format(latitude, longitude), 6000
+            )
+
+        def _show_airports_on_map(self) -> None:
+            airports = getattr(self, "_airport_catalog", [])
+            if airports:
+                self.map_widget.set_airports(airports)
+
         def _populate_airport_combo(self) -> None:
             current = self.airport_combo.currentText() if hasattr(self, "airport_combo") else ""
             self.airport_combo.clear()
@@ -819,17 +862,18 @@ else:
         def _airport_catalog_loaded(self, airports) -> None:
             self._airport_catalog = airports
             self._populate_airport_combo()
+            self._show_airports_on_map()
             self.airport_refresh_button.setEnabled(True)
-            self.airport_refresh_button.setText("Обновить аэропорты России")
+            self.airport_refresh_button.setText("Обновить каталог аэропортов")
             russian_count = sum(1 for item in airports if item.get("country") == "Russia")
             self.statusBar().showMessage(
-                "Каталог обновлён: {} аэропортов России и {} крупных аэропортов мира".format(russian_count, len(airports) - russian_count),
+                "Каталог обновлён: {} объектов России и {} крупных аэропортов мира; метки добавлены на карту".format(russian_count, len(airports) - russian_count),
                 10000,
             )
 
         def _airport_catalog_failed(self, message: str) -> None:
             self.airport_refresh_button.setEnabled(True)
-            self.airport_refresh_button.setText("Повторить загрузку аэропортов России")
+            self.airport_refresh_button.setText("Повторить загрузку каталога аэропортов")
             QMessageBox.warning(self, "Каталог аэропортов", "Не удалось загрузить каталог OurAirports. Доступны встроенные крупные аэропорты мира.\n" + message)
 
         def _browse_har(self) -> None:

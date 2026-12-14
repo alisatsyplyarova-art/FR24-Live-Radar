@@ -149,6 +149,8 @@ class CollectorApiServer:
                 continue
             last_position = flight.last_position_time or last_seen
             seen_pos = max(0.0, now - last_position.timestamp())
+            if seen_pos > _API_MAX_AGE_SECONDS:
+                continue
             record = {
                 "fr24_id": str(flight.fr24_id),
                 "lat": latitude,

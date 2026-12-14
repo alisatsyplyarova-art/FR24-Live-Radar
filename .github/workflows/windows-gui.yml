@@ -37,13 +37,19 @@ jobs:
         shell: pwsh
         run: python -m pip install --upgrade pip; python -m pip install -r requirements-collector.txt -r requirements-gui.txt pyinstaller
 
+      - name: Read application version
+        shell: pwsh
+        run: |
+          $version = python -c "from fr24_collector import __version__; print(__version__)"
+          "FR24COLLECTOR_VERSION=$version" >> $env:GITHUB_ENV
+
       - name: Run unit tests
         shell: pwsh
         run: python -m unittest discover -v
 
       - name: Build one-file Windows GUI executable
         shell: pwsh
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name FR24Collector --collect-all PySide6 --collect-all shiboken6 --hidden-import PySide6.QtWebEngineCore --hidden-import PySide6.QtWebEngineWidgets --hidden-import PySide6.QtWebChannel main.py
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name "FR24Collector-v$env:FR24COLLECTOR_VERSION" --collect-all PySide6 --collect-all shiboken6 --hidden-import PySide6.QtWebEngineCore --hidden-import PySide6.QtWebEngineWidgets --hidden-import PySide6.QtWebChannel main.py
 
       - name: Smoke test packaged GUI
         shell: pwsh
@@ -52,13 +58,14 @@ jobs:
           QTWEBENGINE_CHROMIUM_FLAGS: "--disable-gpu"
         run: |
           $settings = Join-Path $env:RUNNER_TEMP "fr24collector-smoke\settings.json"
-          & .\dist\FR24Collector.exe --smoke-test-seconds 6 --settings $settings
+          $exe = ".\dist\FR24Collector-v$env:FR24COLLECTOR_VERSION.exe"
+          & $exe --smoke-test-seconds 6 --settings $settings
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload Windows executable artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FR24Collector-Windows-x64
-          path: dist/FR24Collector.exe
+          name: FR24Collector-v${{ env.FR24COLLECTOR_VERSION }}-Windows-x64
+          path: dist/FR24Collector-v*.exe
           if-no-files-found: error
           retention-days: 7

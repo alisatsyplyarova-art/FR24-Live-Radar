@@ -164,9 +164,8 @@ class CollectorApiServer:
                 "destination": _field_value(flight, "destination"),
                 "on_ground": _field_value(flight, "on_ground"),
                 "last_seen": last_seen.isoformat(),
-                "status": status,
             }
-            required = {"fr24_id", "lat", "lon", "seen", "seen_pos", "status"}
+            required = {"fr24_id", "lat", "lon", "seen", "seen_pos"}
             record = {
                 key: value for key, value in record.items()
                 if key in required or value is not None
@@ -226,6 +225,7 @@ class CollectorApiServer:
                                 "service": "fr24-collector",
                                 "api_version": 1,
                                 "aircraft": len(current),
+                                "collector_state": str(owner.state_provider()),
                                 "now": int(now * 1000),
                             })
                             return

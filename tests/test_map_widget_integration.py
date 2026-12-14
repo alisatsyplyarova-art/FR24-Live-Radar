@@ -48,10 +48,19 @@ class MapWidgetMarkerClickIntegrationTests(unittest.TestCase):
         widget.show()
         self.addCleanup(widget.close)
 
-        self.assertTrue(
-            self.wait_until(lambda: bool(ready)),
-            "Leaflet/QWebChannel did not report map readiness",
-        )
+        if not self.wait_until(lambda: bool(ready)):
+            diagnostics = []
+            widget.view.page().runJavaScript(
+                "JSON.stringify({leaflet:typeof window.L, qwebchannel:typeof window.QWebChannel, "
+                "qt:typeof window.qt, map:typeof window.fr24Map, ready:document.readyState, "
+                "error:document.getElementById('map-error')?.textContent})",
+                lambda value: diagnostics.append(value),
+            )
+            self.wait_until(lambda: bool(diagnostics), timeout_seconds=3)
+            self.fail(
+                "Leaflet/QWebChannel did not report map readiness; browser state: "
+                + (diagnostics[0] if diagnostics else "JavaScript diagnostic unavailable")
+            )
 
         flight = {
             "fr24_id": "e2e123",

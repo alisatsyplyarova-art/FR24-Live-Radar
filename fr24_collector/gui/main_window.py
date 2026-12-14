@@ -115,7 +115,7 @@ else:
             self._load_initial_archive()
             self.statusBar().showMessage("Сборщик остановлен")
             if self.application_core is None:
-                self._set_runtime_status("Сетевой runtime ещё не сконфигурирован")
+                self._set_runtime_status("LiveFeed не подключён: укажите HAR в Настройки, выберите аэропорт и нажмите «Запустить сбор»")
             else:
                 self.start_button.setEnabled(True)
                 self.stop_button.setEnabled(False)

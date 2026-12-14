@@ -234,9 +234,18 @@ else:
             outer.addLayout(coordinate_row)
 
             splitter = QSplitter(Qt.Orientation.Horizontal, tab)
+            radar_list = QWidget()
+            radar_list_layout = QVBoxLayout(radar_list)
+            radar_list_layout.setContentsMargins(0, 0, 0, 0)
+            self.radar_search = QLineEdit()
+            self.radar_search.setPlaceholderText("Поиск на радаре: позывной, рейс, ICAO24, регистрация, аэропорт…")
+            self.radar_search.textChanged.connect(self._refresh_flight_views)
+            radar_list_layout.addWidget(self.radar_search)
             self.radar_table = self._new_flight_table()
+            self.radar_table.setSortingEnabled(True)
             self.radar_table.itemSelectionChanged.connect(self._on_table_selection)
-            splitter.addWidget(self.radar_table)
+            radar_list_layout.addWidget(self.radar_table, 1)
+            splitter.addWidget(radar_list)
 
             map_settings = self.settings.get("map", {})
             cache_dir = self.settings_path.parent / "map-cache"
@@ -266,6 +275,9 @@ else:
                 ("vertical_speed", "Вертикальная скорость, ft/min"),
                 ("squawk", "Squawk"), ("on_ground", "На земле"),
                 ("country_of_reg", "Страна регистрации"),
+                ("airline", "Авиакомпания"),
+                ("origin_city", "Город вылета"),
+                ("destination_city", "Город прилёта"),
                 ("aircraft_description", "Описание самолёта"),
                 ("flight_count", "Связанных рейсов"),
                 ("last_seen", "Последнее обновление"),
@@ -1702,17 +1714,22 @@ else:
             rows = list(self._flights.values())
             rows.sort(key=lambda item: item.get("fr24_id", ""))
             needle = self.flights_search.text().strip().casefold() if hasattr(self, "flights_search") else ""
+            radar_needle = self.radar_search.text().strip().casefold() if hasattr(self, "radar_search") else ""
+            search_fields = (
+                "fr24_id", "callsign", "flight_number", "icao24", "registration",
+                "aircraft_type", "origin", "destination", "airline",
+            )
             filtered = [
                 item for item in rows
-                if not needle or needle in " ".join(
-                    str(item.get(key) or "")
-                    for key in (
-                        "fr24_id", "callsign", "flight_number", "icao24",
-                        "registration", "aircraft_type", "origin", "destination",
-                    )
+                if not needle or needle in " ".join(str(item.get(key) or "") for key in search_fields).casefold()
+            ]
+            radar_filtered = [
+                item for item in rows
+                if not radar_needle or radar_needle in " ".join(
+                    str(item.get(key) or "") for key in search_fields
                 ).casefold()
             ]
-            self._fill_flight_table(self.radar_table, rows)
+            self._fill_flight_table(self.radar_table, radar_filtered)
             self._fill_flight_table(self.flights_table, filtered)
             self._refresh_live_map()
             if self._selected_flight_id:
@@ -1845,6 +1862,35 @@ else:
                 stored_payload,
                 marker_payload,
             )
+            # Older event payloads and alternate decoders may use domain names.
+            aliases = {
+                "aircraft_icao24": "icao24", "altitude_ft": "altitude",
+                "ground_speed_kt": "speed", "track_deg": "track",
+                "vertical_speed_fpm": "vertical_speed",
+            }
+            for source, target in aliases.items():
+                if item.get(target) is None and item.get(source) is not None:
+                    item[target] = item[source]
+            # Resolve the physical aircraft independently from the flight row.
+            icao24 = str(item.get("icao24") or "").strip().upper()
+            if icao24 and self.aircraft_repository is not None:
+                try:
+                    aircraft = self.aircraft_repository.get_optional(icao24)
+                    if aircraft is not None:
+                        aircraft_payload = {
+                            "registration": aircraft.registration.value if aircraft.registration else None,
+                            "aircraft_type": aircraft.aircraft_type.value if aircraft.aircraft_type else None,
+                            "aircraft_description": aircraft.description.value if aircraft.description else None,
+                            "country_of_reg": aircraft.country_of_reg.value if aircraft.country_of_reg else None,
+                        }
+                        item = merge_flight_selection_payload(item, aircraft_payload, None)
+                        self._aircrafts[icao24] = {
+                            **self._aircrafts.get(icao24, {}), **aircraft_payload,
+                            "flight_ids": sorted(aircraft.flight_ids),
+                            "last_seen": aircraft.last_seen.isoformat() if aircraft.last_seen else None,
+                        }
+                except Exception as exc:
+                    self.statusBar().showMessage(f"Не удалось загрузить карточку самолёта {icao24}: {exc}", 8000)
             item["fr24_id"] = identifier
             self._flights[identifier] = item
             self._show_flight_details(identifier)
@@ -1883,6 +1929,46 @@ else:
                 except Exception:
                     self.map_widget.clear_track()
 
+        def _airport_city_for_code(self, code: Any) -> str | None:
+            normalized = str(code or "").strip().upper()
+            if not normalized:
+                return None
+            for airport in self._airport_catalog:
+                codes = {
+                    str(airport.get("iata") or "").strip().upper(),
+                    str(airport.get("icao") or "").strip().upper(),
+                    str(airport.get("ident") or "").strip().upper(),
+                }
+                if normalized in codes:
+                    city = str(airport.get("municipality") or "").strip()
+                    country = str(airport.get("country") or "").strip()
+                    if city and country:
+                        return f"{city}, {country}"
+                    return city or country or None
+            return None
+
+        def _airline_name_for_flight(self, item: dict[str, Any]) -> str | None:
+            names = {
+                "SU": "Аэрофлот", "S7": "S7 Airlines", "DP": "Победа", "UT": "ЮТэйр",
+                "FV": "Россия", "U6": "Уральские авиалинии", "WZ": "Red Wings",
+                "J2": "Азербайджанские авиалинии", "AZ": "ITA Airways", "TK": "Turkish Airlines",
+                "EK": "Emirates", "QR": "Qatar Airways", "FZ": "flydubai", "G9": "Air Arabia",
+                "LH": "Lufthansa", "BA": "British Airways", "AF": "Air France", "KL": "KLM",
+                "LX": "SWISS", "OS": "Austrian Airlines", "LO": "LOT Polish Airlines",
+                "IB": "Iberia", "TP": "TAP Air Portugal", "FR": "Ryanair", "W6": "Wizz Air",
+                "PC": "Pegasus Airlines", "A3": "Aegean Airlines", "AA": "American Airlines",
+                "DL": "Delta Air Lines", "UA": "United Airlines", "AC": "Air Canada",
+                "QF": "Qantas", "SQ": "Singapore Airlines", "CX": "Cathay Pacific",
+                "NH": "All Nippon Airways", "JL": "Japan Airlines", "KE": "Korean Air",
+                "OZ": "Asiana Airlines", "AI": "Air India", "ET": "Ethiopian Airlines",
+                "MS": "EgyptAir", "RJ": "Royal Jordanian", "LY": "EL AL",
+            }
+            for value in (item.get("flight_number"), item.get("callsign")):
+                code = "".join(ch for ch in str(value or "").strip().upper() if ch.isalpha())
+                if len(code) >= 2 and code[:2] in names:
+                    return names[code[:2]]
+            return None
+
         def _show_flight_details(self, fr24_id: str) -> None:
             item = self._flights.get(str(fr24_id))
             if not item:
@@ -1905,6 +1991,9 @@ else:
                 "squawk": item.get("squawk"),
                 "on_ground": item.get("on_ground"),
                 "country_of_reg": item.get("country_of_reg"),
+                "airline": item.get("airline") or self._airline_name_for_flight(item),
+                "origin_city": self._airport_city_for_code(item.get("origin")),
+                "destination_city": self._airport_city_for_code(item.get("destination")),
                 "aircraft_description": item.get("aircraft_description"),
                 "flight_count": len(self._aircrafts.get(str(item.get("icao24") or "").upper(), {}).get("flight_ids", [])),
                 "last_seen": item.get("last_seen"),

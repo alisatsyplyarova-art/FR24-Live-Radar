@@ -5,6 +5,7 @@ import unittest
 
 from fr24_collector.config.settings import DEFAULT_SETTINGS, save_settings
 from fr24_collector.network.har_template import LIVEFEED_URL
+from fr24_collector.network.areas import RadarArea
 from fr24_collector.services.runtime import RuntimeConfigurationError, create_runtime
 from protobuf_parser import encode_varint
 from fr24_collector.network.har_template import HarTemplateError
@@ -101,7 +102,7 @@ class RuntimeFactoryTests(unittest.TestCase):
             self.assertEqual(runtime.track_repository.directory, runtime.root / "archive" / "tracks")
             service = runtime.application_core.livefeed_service
             self.assertIs(runtime.scheduler, service.scheduler)
-            runtime.scheduler.add_or_update(__import__("fr24_collector.network.areas", fromlist=["RadarArea"]).RadarArea("main", "Baku", 40.4675, 50.0467, 100))
+            runtime.scheduler.add_or_update(RadarArea("main", "Baku", 40.4675, 50.0467, 100))
             self.assertEqual(runtime.scheduler.areas[0].name, "Baku")
             self.assertEqual(runtime.scheduler.areas[0].latitude, 40.4675)
             self.assertNotIn("Cookie", service.headers)

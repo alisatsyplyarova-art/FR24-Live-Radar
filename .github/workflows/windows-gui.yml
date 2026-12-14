@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/fr24-collector-architecture
+      - feature/fr24-collector-gui-fixes
     paths:
       - "fr24_collector/**"
       - "tests/**"

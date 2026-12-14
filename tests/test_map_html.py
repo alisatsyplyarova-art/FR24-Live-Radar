@@ -20,6 +20,17 @@ class MapHtmlTests(unittest.TestCase):
         self.assertIn("selectAirport(String(airport.icao", html)
         self.assertIn("updateView(center.lat, center.lng, map.getZoom())", html)
 
+    def test_aircraft_are_heading_oriented_icons_with_permanent_data_cards(self):
+        html = build_map_html()
+        self.assertIn("function flightIcon(track)", html)
+        self.assertIn("rotate(' + heading + 'deg)", html)
+        self.assertIn("function flightCard(flight)", html)
+        self.assertIn("permanent:true", html)
+        self.assertIn("fields.origin", html)
+        self.assertIn("fields.destination", html)
+        self.assertIn("fields.speed", html)
+        self.assertIn("fields.altitude", html)
+
     def test_custom_provider_url_is_supported(self):
         url = "https://tiles.example.net/{z}/{x}/{y}.png"
         self.assertEqual(validate_tile_url(url), url)

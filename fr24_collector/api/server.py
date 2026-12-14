@@ -204,7 +204,11 @@ class CollectorApiServer:
                     path = urlsplit(self.path).path.rstrip("/") or "/"
                     now = time.time()
                     try:
-                        current = owner._current_flights(now)
+                        current = (
+                            owner._current_flights(now)
+                            if path in {"/health", "/aircraft"} or _V2_ROUTE.fullmatch(path)
+                            else []
+                        )
                         if path == "/":
                             self._send(200, {
                                 "service": "FR24 Collector API",

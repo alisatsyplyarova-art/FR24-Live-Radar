@@ -1614,6 +1614,8 @@ else:
                         "flight_number": item.get("flight_number"),
                         "latitude": item.get("latitude"),
                         "longitude": item.get("longitude"),
+                        "altitude": item.get("altitude"),
+                        "speed": item.get("speed"),
                         "last_seen": raw_seen,
                         "track": item.get("track"),
                         "origin": item.get("origin"),

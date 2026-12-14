@@ -139,6 +139,9 @@ else:
                         self._aircrafts[aircraft.icao24] = {
                             "registration": aircraft.registration.value if aircraft.registration else None,
                             "aircraft_type": aircraft.aircraft_type.value if aircraft.aircraft_type else None,
+                            "aircraft_description": aircraft.description.value if aircraft.description else None,
+                            "country_of_reg": aircraft.country_of_reg.value if aircraft.country_of_reg else None,
+                            "last_seen": aircraft.last_seen.isoformat() if aircraft.last_seen else None,
                             "flight_ids": sorted(aircraft.flight_ids),
                         }
                     self._refresh_aircraft_view()
@@ -157,8 +160,12 @@ else:
             self.stop_button.clicked.connect(self._stop_collection)
             controls.addWidget(self.start_button)
             controls.addWidget(self.stop_button)
+            self.api_status_label = QLabel("API: проверка…")
+            self.api_status_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            controls.addWidget(self.api_status_label)
             controls.addStretch(1)
             outer.addLayout(controls)
+            self._update_api_status()
 
             airport_row = QHBoxLayout()
             self.airport_combo = QComboBox()
@@ -240,6 +247,9 @@ else:
                 ("speed", "Скорость, kt"), ("track", "Курс"),
                 ("vertical_speed", "Вертикальная скорость, ft/min"),
                 ("squawk", "Squawk"), ("on_ground", "На земле"),
+                ("country_of_reg", "Страна регистрации"),
+                ("aircraft_description", "Описание самолёта"),
+                ("flight_count", "Связанных рейсов"),
                 ("last_seen", "Последнее обновление"),
             ):
                 value = QLabel("—")
@@ -660,6 +670,16 @@ else:
             form.addRow("Атрибуция", self.map_attribution)
             form.addRow("Лимит кэша карты", self.tile_cache)
             form.addRow("Максимальный zoom", self.max_zoom)
+            api_settings = self.settings.setdefault("api", {"enabled": True, "host": "0.0.0.0", "port": 8767})
+            self.api_enabled = QCheckBox("Включить HTTP API Collector")
+            self.api_enabled.setChecked(bool(api_settings.get("enabled", True)))
+            self.api_host = QLineEdit(str(api_settings.get("host", "0.0.0.0")))
+            self.api_port = QSpinBox()
+            self.api_port.setRange(1, 65535)
+            self.api_port.setValue(int(api_settings.get("port", 8767)))
+            form.addRow("API Collector", self.api_enabled)
+            form.addRow("API host (0.0.0.0 — все интерфейсы)", self.api_host)
+            form.addRow("API port", self.api_port)
             layout.addLayout(form)
 
             card_settings = map_settings.get("flight_card_fields", {})
@@ -961,22 +981,30 @@ else:
                 identifiers = {
                     str(airport.get(key) or "").strip().casefold()
                     for key in ("icao", "ident", "iata")
+                    if str(airport.get(key) or "").strip()
                 }
                 names = {
                     str(airport.get(key) or "").strip().casefold()
                     for key in ("name", "municipality")
+                    if str(airport.get(key) or "").strip()
                 }
                 if normalized in identifiers or normalized in names:
-                    self.airport_combo.setCurrentIndex(index)
                     label = self.airport_combo.itemText(index)
+                    self.airport_combo.blockSignals(True)
+                    self.airport_combo.setCurrentIndex(index)
                     self.airport_combo.setEditText(label)
+                    self.airport_combo.blockSignals(False)
                     self._select_radar_airport(index)
                     self.statusBar().showMessage(f"Аэропорт выбран: {label}", 7000)
                     return
+            self.statusBar().showMessage(f"Аэропорт «{code}» не найден в загруженном каталоге.", 7000)
 
         def _select_radar_airport(self, index: int) -> None:
             airport = self.airport_combo.itemData(index)
+            if not isinstance(airport, dict) and 0 <= index < len(self._airport_catalog):
+                airport = self._airport_catalog[index]
             if not isinstance(airport, dict):
+                self.statusBar().showMessage("Не удалось получить данные выбранного аэропорта.", 7000)
                 return
             latitude = float(airport["latitude"])
             longitude = float(airport["longitude"])
@@ -1325,8 +1353,23 @@ else:
             QMessageBox.warning(self, "Ошибка обслуживания архива", message)
             self.statusBar().showMessage("Ошибка обслуживания архива", 7000)
 
+        def _update_api_status(self) -> None:
+            server = getattr(self.runtime, "api_server", None) if self.runtime is not None else None
+            if server is None or not server.running:
+                self.api_status_label.setText("API Collector: выключен")
+                self.api_status_label.setToolTip("Включите API в настройках и пересоздайте runtime.")
+                return
+            urls = server.urls()
+            self.api_status_label.setText("API: " + "  |  ".join(urls))
+            self.api_status_label.setToolTip(
+                "GET /health\nGET /api/v1/status\nGET /api/v1/flights\n"
+                "GET /api/v1/flights/{fr24_id}\nGET /api/v1/aircraft\n"
+                "GET /api/v1/aircraft/{icao24}"
+            )
+
         def _attach_runtime(self, runtime) -> None:
             self.runtime = runtime
+            self._update_api_status()
             self.application_core = runtime.application_core
             self.flight_repository = runtime.flight_repository
             self.aircraft_repository = runtime.aircraft_repository
@@ -1346,6 +1389,7 @@ else:
         def _save_settings(self) -> None:
             previous_fr24 = self.settings.get("fr24", {})
             previous_radar = self.settings.get("radar", {})
+            previous_api = self.settings.get("api", {})
             updated = json.loads(json.dumps(self.settings))
             map_settings = updated.setdefault("map", {})
             map_settings.update({
@@ -1364,6 +1408,11 @@ else:
                 "timeout_seconds": self.request_timeout.value(),
             })
             updated.setdefault("radar", {})["areas"] = list(self._radar_areas)
+            updated.setdefault("api", {}).update({
+                "enabled": self.api_enabled.isChecked(),
+                "host": self.api_host.text().strip(),
+                "port": self.api_port.value(),
+            })
             archive = updated.setdefault("archive", {})
             archive.update({
                 "track_retention_days": self.retention_days.value(),
@@ -1418,6 +1467,7 @@ else:
             runtime_changed = (
                 previous_fr24 != fr24
                 or previous_radar != updated.get("radar", {})
+                or previous_api != updated.get("api", {})
                 or self.settings.get("enrichment", {}) != updated.get("enrichment", {})
             )
             if self.application_core is None and self.runtime_factory is not None:
@@ -1499,6 +1549,12 @@ else:
             return {
                 "fr24_id": str(flight.fr24_id),
                 "icao24": icao24,
+                "aircraft_description": (
+                    aircraft.description.value if aircraft is not None and aircraft.description else None
+                ),
+                "country_of_reg": (
+                    aircraft.country_of_reg.value if aircraft is not None and aircraft.country_of_reg else None
+                ),
                 "callsign": self._field_value(flight, "callsign"),
                 "flight_number": self._field_value(flight, "flight_number"),
                 "registration": registration,
@@ -1513,7 +1569,11 @@ else:
                 "vertical_speed": self._field_value(flight, "vertical_speed_fpm"),
                 "squawk": self._field_value(flight, "squawk"),
                 "on_ground": self._field_value(flight, "on_ground"),
+                "first_seen": flight.first_seen.isoformat() if flight.first_seen else None,
                 "last_seen": flight.last_seen.isoformat() if flight.last_seen else None,
+                "last_position_time": (
+                    flight.last_position_time.isoformat() if flight.last_position_time else None
+                ),
                 "status": flight.status.value,
             }
 
@@ -1546,6 +1606,9 @@ else:
                                 payload.update({
                                     "registration": aircraft.registration.value if aircraft.registration else None,
                                     "aircraft_type": aircraft.aircraft_type.value if aircraft.aircraft_type else None,
+                                    "aircraft_description": aircraft.description.value if aircraft.description else None,
+                                    "country_of_reg": aircraft.country_of_reg.value if aircraft.country_of_reg else None,
+                                    "last_seen": aircraft.last_seen.isoformat() if aircraft.last_seen else None,
                                     "flight_ids": sorted(aircraft.flight_ids),
                                 })
                         except Exception:
@@ -1619,11 +1682,11 @@ else:
             now = datetime.now(timezone.utc)
             live_flights = []
             for item in self._flights.values():
-                if item.get("status") != "active":
+                if item.get("status") not in {"new", "active", "stale"}:
                     continue
                 if item.get("latitude") is None or item.get("longitude") is None:
                     continue
-                raw_seen = item.get("last_seen")
+                raw_seen = item.get("last_position_time") or item.get("last_seen")
                 if not raw_seen:
                     continue
                 try:
@@ -1633,7 +1696,8 @@ else:
                     age_seconds = (now - last_seen.astimezone(timezone.utc)).total_seconds()
                 except (TypeError, ValueError):
                     continue
-                if 0 <= age_seconds <= 120:
+                max_age = int(self.settings.get("map", {}).get("flight_marker_max_age_seconds", 300))
+                if 0 <= age_seconds <= max_age:
                     live_flights.append({
                         "fr24_id": item.get("fr24_id"),
                         "callsign": item.get("callsign"),
@@ -1652,6 +1716,8 @@ else:
                         "aircraft_type": item.get("aircraft_type"),
                         "registration": item.get("registration"),
                         "icao24": item.get("icao24"),
+                        "aircraft_description": item.get("aircraft_description"),
+                        "country_of_reg": item.get("country_of_reg"),
                         "card_fields": self.settings.get("map", {}).get("flight_card_fields", {}),
                     })
             self.map_widget.update_flights(live_flights)
@@ -1765,6 +1831,9 @@ else:
                 "vertical_speed": item.get("vertical_speed"),
                 "squawk": item.get("squawk"),
                 "on_ground": item.get("on_ground"),
+                "country_of_reg": item.get("country_of_reg"),
+                "aircraft_description": item.get("aircraft_description"),
+                "flight_count": len(self._aircrafts.get(str(item.get("icao24") or "").upper(), {}).get("flight_ids", [])),
                 "last_seen": item.get("last_seen"),
             }
             for key, value in values.items():
@@ -1801,21 +1870,33 @@ else:
             icao24 = str(items[0].data(Qt.ItemDataRole.UserRole) or "").strip().upper()
             aircraft = self._aircrafts.get(icao24, {})
             flight_ids = [str(value) for value in aircraft.get("flight_ids", [])]
-            flight_id = next((value for value in reversed(flight_ids) if value in self._flights), None)
-            if flight_id:
-                self._select_flight(flight_id)
+            for flight_id in flight_ids:
+                if flight_id not in self._flights and self.flight_repository is not None:
+                    try:
+                        flight = self.flight_repository.get_optional(flight_id)
+                        if flight is not None:
+                            self._flights[flight_id] = self._flight_payload(flight)
+                    except Exception:
+                        continue
+            candidates = [self._flights[value] for value in flight_ids if value in self._flights]
+            candidates.sort(key=lambda item: str(item.get("last_seen") or item.get("first_seen") or ""), reverse=True)
+            if candidates:
+                self._select_flight(str(candidates[0].get("fr24_id")))
                 self.tabs.setCurrentIndex(0)
                 return
             values = {
-                "fr24_id": None, "icao24": icao24, "callsign": None,
-                "flight_number": None, "registration": aircraft.get("registration"),
-                "aircraft_type": aircraft.get("aircraft_type"), "route": None,
-                "altitude": None, "speed": None, "track": None,
-                "vertical_speed": None, "squawk": None, "on_ground": None,
+                "fr24_id": "—", "icao24": icao24, "callsign": "—",
+                "flight_number": "—", "registration": aircraft.get("registration"),
+                "aircraft_type": aircraft.get("aircraft_type"), "route": "—",
+                "altitude": "—", "speed": "—", "track": "—",
+                "vertical_speed": "—", "squawk": "—", "on_ground": "—",
+                "country_of_reg": aircraft.get("country_of_reg"),
+                "aircraft_description": aircraft.get("aircraft_description"),
+                "flight_count": len(flight_ids),
                 "last_seen": aircraft.get("last_seen"),
             }
             for key, value in values.items():
-                self.detail_labels[key].setText("—" if value is None else str(value))
+                self.detail_labels[key].setText("—" if value is None or value == "" else str(value))
             self.tabs.setCurrentIndex(0)
 
         def _set_runtime_status(self, status: str) -> None:
